@@ -1,316 +1,169 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>借還紀錄查詢</title>
-  <style>
-    * { box-sizing: border-box; font-family: "Noto Sans TC", sans-serif; }
-    body { margin: 0; padding: 20px; background-color: #f8f9fa; color: #212529; }
-    .container { max-width: 900px; margin: 0 auto; }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>設備掃描借用／歸還系統</title>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <style>
+        body { font-family: sans-serif; text-align: center; padding: 20px; background-color: #f8f9fa; }
+        #reader { width: 100%; max-width: 450px; margin: 0 auto; background: black; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); overflow: hidden; }
+        #result { margin-top: 25px; font-size: 18px; font-weight: bold; color: #333; white-space: pre-wrap; line-height: 1.5; min-height: 60px; }
+        #camera-select { margin-bottom: 15px; padding: 8px; font-size: 16px; border-radius: 5px; width: 100%; max-width: 300px; }
 
-    .top-bar {
-      background: #e9ecef; padding: 12px 16px; border-radius: 8px;
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
-      margin-bottom: 18px;
-    }
-    .nav-links a {
-      margin-right: 12px; color: #0d6efd; text-decoration: none; font-weight: bold; font-size: 14px;
-    }
-    .nav-links a:hover { text-decoration: underline; }
-    .logout-btn {
-      padding: 6px 12px; background: #dc3545; color: #fff; border: none;
-      border-radius: 6px; font-weight: bold; cursor: pointer;
-    }
+        #user-bar {
+            max-width: 450px; margin: 0 auto 15px auto; padding: 10px 15px;
+            background: #e9ecef; border-radius: 8px; display: flex;
+            justify-content: space-between; align-items: center; font-size: 15px;
+        }
+        #logout-btn {
+            padding: 6px 12px; font-size: 14px; font-weight: bold; color: #fff;
+            background: #dc3545; border: none; border-radius: 5px; cursor: pointer;
+        }
+        #logout-btn:hover { background: #bb2d3b; }
 
-    h2 { margin: 0 0 6px 0; }
-    .role-badge {
-      display: inline-block; padding: 3px 10px; border-radius: 999px;
-      font-size: 13px; font-weight: bold; background: #dee2e6; color: #343a40; margin-bottom: 16px;
-    }
+        #mode-bar { display: flex; justify-content: center; gap: 12px; margin-bottom: 15px; }
+        .mode-btn {
+            flex: 1; max-width: 160px; padding: 12px 0; font-size: 18px; font-weight: bold;
+            border: 2px solid #ccc; border-radius: 8px; background: #fff; color: #666; cursor: pointer;
+        }
+        .mode-btn.active-borrow { background: #0d6efd; border-color: #0d6efd; color: #fff; }
+        .mode-btn.active-return { background: #198754; border-color: #198754; color: #fff; }
+        #mode-hint { font-size: 16px; margin-bottom: 10px; color: #555; }
 
-    #admin-dashboard {
-      display: none;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      margin-bottom: 20px;
-    }
-    .stat-card {
-      background: #fff; border-radius: 10px; padding: 16px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.06); cursor: pointer;
-      border: 2px solid transparent; transition: transform 0.15s, border-color 0.15s;
-      text-align: center;
-    }
-    .stat-card:hover { transform: translateY(-2px); }
-    .stat-card.active { border-color: #0d6efd; background: #f0f6ff; }
-    .stat-title { font-size: 14px; color: #6c757d; margin-bottom: 6px; }
-    .stat-num { font-size: 26px; font-weight: bold; color: #212529; }
-
-    .section-card {
-      background: #fff; border-radius: 10px; padding: 16px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 20px;
-    }
-    .section-header {
-      display: flex; justify-content: space-between; align-items: center;
-      flex-wrap: wrap; gap: 10px; margin-bottom: 12px;
-    }
-    .section-title { font-size: 18px; font-weight: bold; margin: 0; }
-    .btn-refresh {
-      padding: 6px 12px; border: 1px solid #ced4da; background: #fff;
-      border-radius: 6px; cursor: pointer; font-size: 14px;
-    }
-    .btn-refresh:hover { background: #f1f3f5; }
-
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { padding: 10px 8px; border-bottom: 1px solid #dee2e6; text-align: left; }
-    th { background: #f1f3f5; font-weight: bold; }
-
-    .status-tag {
-      display: inline-block; padding: 2px 8px; border-radius: 5px; font-size: 12px; font-weight: bold;
-    }
-    .st-available { background: #d1e7dd; color: #0f5132; }
-    .st-borrowed { background: #fff3cd; color: #664d03; }
-  </style>
+        .status-link {
+            display: inline-block; margin-bottom: 15px; padding: 8px 18px; font-size: 15px;
+            border-radius: 6px; background: #6c757d; color: #fff; text-decoration: none;
+        }
+    </style>
 </head>
 <body>
-  <div class="container">
-    <div class="top-bar">
-      <div>
-        <span id="user-info">👤 載入中...</span>
-      </div>
-      <div class="nav-links">
-        <a href="scan.html">📷 返回掃描頁</a>
-        <a href="status.html">📋 設備狀態總覽</a>
-        <button class="logout-btn" onclick="logout()">登出</button>
-      </div>
+    <div id="user-bar">
+        <span id="user-display">👤 載入中...</span>
+        <button id="logout-btn" onclick="logout()">登出</button>
     </div>
 
-    <h2>📄 借還紀錄查詢</h2>
-    <div id="role-badge" class="role-badge">身分：檢查中</div>
+    <h2>📷 設備掃描借用／歸還系統</h2>
 
-    <div id="admin-dashboard">
-      <div id="card-all" class="stat-card active" onclick="switchAdminView('all')">
-        <div class="stat-title">所有設備（點擊切換清單）</div>
-        <div id="num-total" class="stat-num">0</div>
-      </div>
-      <div id="card-borrowed" class="stat-card" onclick="switchAdminView('borrowed')">
-        <div class="stat-title">已借出（點擊切換清單）</div>
-        <div id="num-borrowed" class="stat-num">0</div>
-      </div>
-      <div id="card-available" class="stat-card" onclick="switchAdminView('available')">
-        <div class="stat-title">剩餘可借（點擊切換清單）</div>
-        <div id="num-available" class="stat-num">0</div>
-      </div>
+    <div id="mode-bar">
+        <button id="btn-borrow" class="mode-btn active-borrow" onclick="setMode('borrow')">📤 借用</button>
+        <button id="btn-return" class="mode-btn" onclick="setMode('return')">📥 歸還</button>
     </div>
+    <div id="mode-hint">目前模式：<b>借用</b>（掃描後狀態改為「借出中」）</div>
 
-    <div id="admin-eq-section" class="section-card" style="display: none;">
-      <div class="section-header">
-        <h3 id="eq-list-title" class="section-title">所有設備清單</h3>
-        <button class="btn-refresh" onclick="switchAdminView('logs')">切換回借還紀錄</button>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>設備編號</th>
-              <th>設備名稱</th>
-              <th>廠牌</th>
-              <th>目前狀態</th>
-            </tr>
-          </thead>
-          <tbody id="eq-tbody"></tbody>
-        </table>
-      </div>
-    </div>
+    <a class="status-link" href="status.html" target="_blank" rel="noopener">📋 開啟設備狀態總覽（新分頁）</a>
+    <br>
 
-    <div id="log-section" class="section-card">
-      <div class="section-header">
-        <h3 id="log-title" class="section-title">借還紀錄清單</h3>
-        <button class="btn-refresh" onclick="loadData()">🔄 重新整理</button>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>時間</th>
-              <th>設備編號</th>
-              <th>名稱</th>
-              <th>廠牌</th>
-              <th>動作</th>
-              <th>更新後狀態</th>
-              <th>操作人員</th>
-            </tr>
-          </thead>
-          <tbody id="log-tbody">
-            <tr><td colspan="7">載入中...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
+    <select id="camera-select"></select>
 
-  <script>
-    // ★★★ 請替換為你自己的 GAS 網頁應用程式網址（/exec）★★★
-    const API_URL = "https://script.google.com/macros/s/AKfycbx4SDTkvKEwUwMriTVy-NNDQ2g5Yy_SoUbtAwSmPlQISgk9Ie1xOj2FTaU0CaXxWvo-/exec";
-    const IDLE_TIMEOUT_MS = 2 * 60 * 1000;
+    <div id="reader"></div>
+    <div id="result">相機啟動中，請稍候...</div>
 
-    function forceLogoutToHome() {
-      sessionStorage.removeItem("eq_user");
-      sessionStorage.removeItem("eq_login_at");
-      window.location.replace("index.html");
-    }
+    <script>
+        // ★★★ 請確認此處為您最新的 GAS 網頁應用程式網址 ★★★
+        const API_URL = "https://script.google.com/macros/s/AKfycbx4SDTkvKEwUwMriTVy-NNDQ2g5Yy_SoUbtAwSmPlQISgk9Ie1xOj2FTaU0CaXxWvo-/exec";
 
-    const userRaw = sessionStorage.getItem("eq_user");
-    const loginAt = Number(sessionStorage.getItem("eq_login_at") || "0");
-    if (!userRaw || !loginAt || (Date.now() - loginAt > IDLE_TIMEOUT_MS)) {
-      forceLogoutToHome();
-    }
-
-    const currentUser = JSON.parse(userRaw);
-    const userRole = String(currentUser.role || "").toLowerCase().trim();
-    const isAdmin = (userRole === "admin");
-
-    function refreshActivity() {
-      if (sessionStorage.getItem("eq_user")) {
-        sessionStorage.setItem("eq_login_at", String(Date.now()));
-      }
-    }
-    ["click", "touchstart", "keydown", "mousemove"].forEach(evt => {
-      window.addEventListener(evt, refreshActivity, { passive: true });
-    });
-    setInterval(() => {
-      const last = Number(sessionStorage.getItem("eq_login_at") || "0");
-      if (!sessionStorage.getItem("eq_user") || !last || (Date.now() - last >= IDLE_TIMEOUT_MS)) {
-        forceLogoutToHome();
-      }
-    }, 5000);
-
-    function logout() {
-      forceLogoutToHome();
-    }
-
-    document.getElementById("user-info").innerHTML =
-      `👤 登入帳號：<b>${escapeHtml(currentUser.name)}</b> (${escapeHtml(currentUser.user_id)})`;
-    document.getElementById("role-badge").textContent =
-      isAdmin ? "身分：管理者（admin）— 可檢視全校設備看板與所有紀錄"
-              : `身分：一般使用者（${escapeHtml(currentUser.role || "user")}）— 僅顯示個人紀錄`;
-
-    if (isAdmin) {
-      document.getElementById("admin-dashboard").style.display = "grid";
-      document.getElementById("log-title").textContent = "全校借還紀錄清單";
-    } else {
-      document.getElementById("admin-dashboard").style.display = "none";
-      document.getElementById("log-title").textContent = "我的借還紀錄清單";
-    }
-
-    let cachedEquipment = [];
-
-    function switchAdminView(mode) {
-      refreshActivity();
-      if (!isAdmin) return;
-
-      document.getElementById("card-all").classList.toggle("active", mode === "all");
-      document.getElementById("card-borrowed").classList.toggle("active", mode === "borrowed");
-      document.getElementById("card-available").classList.toggle("active", mode === "available");
-
-      const eqSection = document.getElementById("admin-eq-section");
-      const eqTitle = document.getElementById("eq-list-title");
-
-      if (mode === "logs") {
-        eqSection.style.display = "none";
-        return;
-      }
-
-      eqSection.style.display = "block";
-      let filtered = cachedEquipment;
-      if (mode === "all") {
-        eqTitle.textContent = "所有設備清單";
-      } else if (mode === "borrowed") {
-        eqTitle.textContent = "已借出設備清單";
-        filtered = cachedEquipment.filter(item => item.status === "借出中");
-      } else if (mode === "available") {
-        eqTitle.textContent = "剩餘可借設備清單";
-        filtered = cachedEquipment.filter(item => item.status === "可借用");
-      }
-
-      renderEquipmentTable(filtered);
-    }
-
-    function renderEquipmentTable(items) {
-      const tbody = document.getElementById("eq-tbody");
-      if (!items || items.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4">目前沒有符合的設備</td></tr>`;
-        return;
-      }
-      tbody.innerHTML = items.map(item => {
-        const tagClass = item.status === "可借用" ? "st-available" : "st-borrowed";
-        return `
-          <tr>
-            <td>${escapeHtml(item.id)}</td>
-            <td>${escapeHtml(item.name)}</td>
-            <td>${escapeHtml(item.brand)}</td>
-            <td><span class="status-tag ${tagClass}">${escapeHtml(item.status)}</span></td>
-          </tr>
-        `;
-      }).join("");
-    }
-
-    function renderLogTable(records) {
-      const tbody = document.getElementById("log-tbody");
-      if (!records || records.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7">查無借還紀錄</td></tr>`;
-        return;
-      }
-      tbody.innerHTML = records.map(r => `
-        <tr>
-          <td>${escapeHtml(r.time)}</td>
-          <td>${escapeHtml(r.id)}</td>
-          <td>${escapeHtml(r.name)}</td>
-          <td>${escapeHtml(r.brand)}</td>
-          <td>${escapeHtml(r.action)}</td>
-          <td>${escapeHtml(r.status)}</td>
-          <td>${escapeHtml(r.operator)}</td>
-        </tr>
-      `).join("");
-    }
-
-    async function loadData() {
-      try {
-        const url = `${API_URL}?action=log&limit=200&user_id=${encodeURIComponent(currentUser.user_id)}&role=${encodeURIComponent(currentUser.role || "")}`;
-        const res = await fetch(url);
-        const data = await res.json();
-
-        renderLogTable(data.records || []);
-
-        if (isAdmin && data.summary) {
-          document.getElementById("num-total").textContent = data.summary.total ?? 0;
-          document.getElementById("num-borrowed").textContent = data.summary.borrowed ?? 0;
-          document.getElementById("num-available").textContent = data.summary.available ?? 0;
-          cachedEquipment = data.equipmentItems || [];
-          if (document.getElementById("admin-eq-section").style.display === "block") {
-            const activeCard = document.querySelector(".stat-card.active");
-            const currentFilter = activeCard && activeCard.id === "card-borrowed"
-              ? "borrowed"
-              : (activeCard && activeCard.id === "card-available" ? "available" : "all");
-            switchAdminView(currentFilter);
-          }
+        const currentUserRaw = sessionStorage.getItem("eq_user");
+        let currentUser = null;
+        if (!currentUserRaw) {
+            window.location.href = "index.html";
+        } else {
+            currentUser = JSON.parse(currentUserRaw);
+            document.getElementById("user-display").innerHTML = `👤 操作人員：<b>${currentUser.name}</b> (${currentUser.user_id})`;
         }
-      } catch (err) {
-        console.error(err);
-        document.getElementById("log-tbody").innerHTML = `<tr><td colspan="7">讀取紀錄失敗</td></tr>`;
-      }
-    }
 
-    function escapeHtml(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
+        function logout() {
+            sessionStorage.removeItem("eq_user");
+            window.location.href = "index.html";
+        }
 
-    loadData();
-  </script>
+        let currentMode = "borrow";
+        let isProcessing = false;
+        const html5QrCode = new Html5Qrcode("reader");
+        const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+        const cameraSelect = document.getElementById('camera-select');
+        const resultDiv = document.getElementById('result');
+
+        function setMode(mode) {
+            currentMode = mode;
+            const btnBorrow = document.getElementById('btn-borrow');
+            const btnReturn = document.getElementById('btn-return');
+            btnBorrow.className = "mode-btn" + (mode === "borrow" ? " active-borrow" : "");
+            btnReturn.className = "mode-btn" + (mode === "return" ? " active-return" : "");
+            document.getElementById('mode-hint').innerHTML = mode === "borrow"
+                ? "目前模式：<b>借用</b>（掃描後狀態改為「借出中」）"
+                : "目前模式：<b>歸還</b>（掃描後狀態改為「可借用」）";
+            if (!isProcessing) {
+                resultDiv.style.color = "#333";
+                resultDiv.innerText = "請對準 QR Code 進行掃描...";
+            }
+        }
+
+        function onScanSuccess(decodedText) {
+            if (isProcessing || !currentUser) return;
+            isProcessing = true;
+
+            if (decodedText.includes("text=")) {
+                decodedText = decodedText.split("text=")[1].split("&")[0];
+            }
+            decodedText = decodedText.trim();
+
+            const actionText = currentMode === "borrow" ? "借用" : "歸還";
+            resultDiv.style.color = "#0056b3";
+            resultDiv.innerText = `讀取到編號：${decodedText}\n${actionText}處理中...`;
+
+            const operatorInfo = `${currentUser.user_id} ${currentUser.name}`;
+            const url = API_URL
+                + "?id=" + encodeURIComponent(decodedText)
+                + "&action=" + currentMode
+                + "&operator=" + encodeURIComponent(operatorInfo);
+
+            fetch(url)
+                .then(response => response.text())
+                .then(text => {
+                    resultDiv.style.color = text.includes("成功") ? "green" : "red";
+                    resultDiv.innerText = text;
+                    setTimeout(() => {
+                        isProcessing = false;
+                        resultDiv.style.color = "#333";
+                        resultDiv.innerText = "請對準下一個 QR Code 進行掃描...";
+                    }, 3500);
+                })
+                .catch(error => {
+                    resultDiv.style.color = "red";
+                    resultDiv.innerText = "系統連線錯誤！";
+                    setTimeout(() => { isProcessing = false; }, 3500);
+                });
+        }
+
+        function startCamera(cameraId) {
+            html5QrCode.start(cameraId, config, onScanSuccess)
+                .then(() => { resultDiv.innerText = "請對準 QR Code 進行掃描..."; })
+                .catch(err => { console.error(err); });
+        }
+
+        Html5Qrcode.getCameras().then(devices => {
+            if (devices && devices.length) {
+                devices.forEach((device, index) => {
+                    const option = document.createElement('option');
+                    option.value = device.id;
+                    option.text = device.label || `相機 ${index + 1}`;
+                    cameraSelect.appendChild(option);
+                });
+
+                startCamera(cameraSelect.value);
+
+                cameraSelect.addEventListener('change', () => {
+                    html5QrCode.stop().then(() => {
+                        startCamera(cameraSelect.value);
+                    }).catch(err => {
+                        console.error("停止鏡頭失敗", err);
+                    });
+                });
+            }
+        }).catch(err => {
+            resultDiv.innerText = "無法取得相機清單，請確認權限。";
+        });
+    </script>
 </body>
 </html>
