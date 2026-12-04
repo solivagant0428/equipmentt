@@ -6,31 +6,10 @@
     <title>設備掃描借用／歸還系統</title>
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <style>
-        * { box-sizing: border-box; font-family: "Noto Sans TC", sans-serif; }
-        body { text-align: center; padding: 20px; background-color: #f8f9fa; margin: 0; }
-        #reader {
-            width: 100%; max-width: 450px; margin: 0 auto; background: #000;
-            border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); overflow: hidden;
-        }
-        #result {
-            max-width: 450px; margin: 20px auto 0 auto; padding: 12px;
-            font-size: 18px; font-weight: bold; color: #333;
-            white-space: pre-wrap; line-height: 1.5; min-height: 60px; border-radius: 8px;
-        }
-        #result.error-box {
-            border: 2px solid #dc3545;
-            background-color: #f8d7da;
-            color: #842029;
-        }
-        #result.success-box {
-            border: 2px solid #198754;
-            background-color: #d1e7dd;
-            color: #0f5132;
-        }
-        #camera-select {
-            margin-bottom: 15px; padding: 8px; font-size: 16px;
-            border-radius: 5px; border: 1px solid #ced4da; width: 100%; max-width: 320px; background: #fff;
-        }
+        body { font-family: sans-serif; text-align: center; padding: 20px; background-color: #f8f9fa; }
+        #reader { width: 100%; max-width: 450px; margin: 0 auto; background: black; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); overflow: hidden; }
+        #result { margin-top: 25px; font-size: 18px; font-weight: bold; color: #333; white-space: pre-wrap; line-height: 1.5; min-height: 60px; }
+        #camera-select { margin-bottom: 15px; padding: 8px; font-size: 16px; border-radius: 5px; width: 100%; max-width: 300px; }
 
         #user-bar {
             max-width: 450px; margin: 0 auto 15px auto; padding: 10px 15px;
@@ -52,14 +31,9 @@
         .mode-btn.active-return { background: #198754; border-color: #198754; color: #fff; }
         #mode-hint { font-size: 16px; margin-bottom: 10px; color: #555; }
 
-        .nav-btn-group { margin-bottom: 15px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
         .status-link {
-            display: inline-block; padding: 8px 14px; font-size: 14px;
+            display: inline-block; margin-bottom: 15px; padding: 8px 18px; font-size: 15px;
             border-radius: 6px; background: #6c757d; color: #fff; text-decoration: none;
-        }
-        .list-link {
-            display: inline-block; padding: 8px 14px; font-size: 14px;
-            border-radius: 6px; background: #0d6efd; color: #fff; text-decoration: none;
         }
     </style>
 </head>
@@ -77,10 +51,8 @@
     </div>
     <div id="mode-hint">目前模式：<b>借用</b>（掃描後狀態改為「借出中」）</div>
 
-    <div class="nav-btn-group">
-        <a class="list-link" href="list.html">📄 借還紀錄查詢</a>
-        <a class="status-link" href="status.html" target="_blank" rel="noopener">📋 設備狀態總覽</a>
-    </div>
+    <a class="status-link" href="status.html" target="_blank" rel="noopener">📋 開啟設備狀態總覽（新分頁）</a>
+    <br>
 
     <select id="camera-select"></select>
 
@@ -88,93 +60,57 @@
     <div id="result">相機啟動中，請稍候...</div>
 
     <script>
-        // ★★★ 請替換為你自己的 GAS 網頁應用程式網址（/exec）★★★
+        // ★★★ 請確認此處為您最新的 GAS 網頁應用程式網址 ★★★
         const API_URL = "https://script.google.com/macros/s/AKfycbx4SDTkvKEwUwMriTVy-NNDQ2g5Yy_SoUbtAwSmPlQISgk9Ie1xOj2FTaU0CaXxWvo-/exec";
-        const IDLE_TIMEOUT_MS = 2 * 60 * 1000;
 
         const currentUserRaw = sessionStorage.getItem("eq_user");
-        const loginAtRaw = Number(sessionStorage.getItem("eq_login_at") || "0");
         let currentUser = null;
-
-        function forceLogoutToHome() {
-            sessionStorage.removeItem("eq_user");
-            sessionStorage.removeItem("eq_login_at");
-            window.location.replace("index.html");
-        }
-
-        if (!currentUserRaw || !loginAtRaw || (Date.now() - loginAtRaw > IDLE_TIMEOUT_MS)) {
-            forceLogoutToHome();
+        if (!currentUserRaw) {
+            window.location.href = "index.html";
         } else {
             currentUser = JSON.parse(currentUserRaw);
-            document.getElementById("user-display").innerHTML =
-                `👤 操作人員：<b>${currentUser.name}</b> (${currentUser.user_id})`;
+            document.getElementById("user-display").innerHTML = `👤 操作人員：<b>${currentUser.name}</b> (${currentUser.user_id})`;
         }
-
-        function refreshActivity() {
-            if (sessionStorage.getItem("eq_user")) {
-                sessionStorage.setItem("eq_login_at", String(Date.now()));
-            }
-        }
-
-        ["click", "touchstart", "keydown", "mousemove"].forEach(evt => {
-            window.addEventListener(evt, refreshActivity, { passive: true });
-        });
-
-        setInterval(() => {
-            const last = Number(sessionStorage.getItem("eq_login_at") || "0");
-            if (!sessionStorage.getItem("eq_user") || !last || (Date.now() - last >= IDLE_TIMEOUT_MS)) {
-                forceLogoutToHome();
-            }
-        }, 5000);
 
         function logout() {
-            forceLogoutToHome();
+            sessionStorage.removeItem("eq_user");
+            window.location.href = "index.html";
         }
 
         let currentMode = "borrow";
         let isProcessing = false;
-        let isCameraRunning = false;
         const html5QrCode = new Html5Qrcode("reader");
         const config = { fps: 10, qrbox: { width: 250, height: 250 } };
-        const cameraSelect = document.getElementById("camera-select");
-        const resultDiv = document.getElementById("result");
-
-        function setResultStyle(type, text) {
-            resultDiv.className = "";
-            if (type === "error") resultDiv.classList.add("error-box");
-            if (type === "success") resultDiv.classList.add("success-box");
-            resultDiv.innerText = text;
-        }
+        const cameraSelect = document.getElementById('camera-select');
+        const resultDiv = document.getElementById('result');
 
         function setMode(mode) {
-            refreshActivity();
             currentMode = mode;
-            const btnBorrow = document.getElementById("btn-borrow");
-            const btnReturn = document.getElementById("btn-return");
+            const btnBorrow = document.getElementById('btn-borrow');
+            const btnReturn = document.getElementById('btn-return');
             btnBorrow.className = "mode-btn" + (mode === "borrow" ? " active-borrow" : "");
             btnReturn.className = "mode-btn" + (mode === "return" ? " active-return" : "");
-            document.getElementById("mode-hint").innerHTML = mode === "borrow"
+            document.getElementById('mode-hint').innerHTML = mode === "borrow"
                 ? "目前模式：<b>借用</b>（掃描後狀態改為「借出中」）"
                 : "目前模式：<b>歸還</b>（掃描後狀態改為「可借用」）";
             if (!isProcessing) {
-                setResultStyle("normal", "請對準 QR Code 進行掃描...");
+                resultDiv.style.color = "#333";
+                resultDiv.innerText = "請對準 QR Code 進行掃描...";
             }
         }
 
         function onScanSuccess(decodedText) {
             if (isProcessing || !currentUser) return;
             isProcessing = true;
-            refreshActivity();
 
             if (decodedText.includes("text=")) {
                 decodedText = decodedText.split("text=")[1].split("&")[0];
-            } else if (decodedText.includes("id=")) {
-                decodedText = decodedText.split("id=")[1].split("&")[0];
             }
             decodedText = decodedText.trim();
 
             const actionText = currentMode === "borrow" ? "借用" : "歸還";
-            setResultStyle("normal", `讀取到編號：${decodedText}\n${actionText}處理中...`);
+            resultDiv.style.color = "#0056b3";
+            resultDiv.innerText = `讀取到編號：${decodedText}\n${actionText}處理中...`;
 
             const operatorInfo = `${currentUser.user_id} ${currentUser.name}`;
             const url = API_URL
@@ -185,39 +121,31 @@
             fetch(url)
                 .then(response => response.text())
                 .then(text => {
-                    const isSuccess = text.includes("成功");
-                    setResultStyle(isSuccess ? "success" : "error", text);
+                    resultDiv.style.color = text.includes("成功") ? "green" : "red";
+                    resultDiv.innerText = text;
                     setTimeout(() => {
                         isProcessing = false;
-                        setResultStyle("normal", "請對準下一個 QR Code 進行掃描...");
+                        resultDiv.style.color = "#333";
+                        resultDiv.innerText = "請對準下一個 QR Code 進行掃描...";
                     }, 3500);
                 })
                 .catch(error => {
-                    console.error(error);
-                    setResultStyle("error", "系統連線錯誤！");
-                    setTimeout(() => {
-                        isProcessing = false;
-                        setResultStyle("normal", "請對準下一個 QR Code 進行掃描...");
-                    }, 3500);
+                    resultDiv.style.color = "red";
+                    resultDiv.innerText = "系統連線錯誤！";
+                    setTimeout(() => { isProcessing = false; }, 3500);
                 });
         }
 
-        async function startCamera(cameraId) {
-            if (!cameraId || isCameraRunning) return;
-            try {
-                await html5QrCode.start(cameraId, config, onScanSuccess);
-                isCameraRunning = true;
-                setResultStyle("normal", "請對準 QR Code 進行掃描...");
-            } catch (err) {
-                console.error(err);
-                setResultStyle("error", "無法啟動相機，請檢查瀏覽器權限。");
-            }
+        function startCamera(cameraId) {
+            html5QrCode.start(cameraId, config, onScanSuccess)
+                .then(() => { resultDiv.innerText = "請對準 QR Code 進行掃描..."; })
+                .catch(err => { console.error(err); });
         }
 
         Html5Qrcode.getCameras().then(devices => {
             if (devices && devices.length) {
                 devices.forEach((device, index) => {
-                    const option = document.createElement("option");
+                    const option = document.createElement('option');
                     option.value = device.id;
                     option.text = device.label || `相機 ${index + 1}`;
                     cameraSelect.appendChild(option);
@@ -225,18 +153,16 @@
 
                 startCamera(cameraSelect.value);
 
-                cameraSelect.addEventListener("change", async () => {
-                    refreshActivity();
-                    if (isCameraRunning) {
-                        await html5QrCode.stop();
-                        isCameraRunning = false;
-                    }
-                    startCamera(cameraSelect.value);
+                cameraSelect.addEventListener('change', () => {
+                    html5QrCode.stop().then(() => {
+                        startCamera(cameraSelect.value);
+                    }).catch(err => {
+                        console.error("停止鏡頭失敗", err);
+                    });
                 });
             }
         }).catch(err => {
-            console.error(err);
-            setResultStyle("error", "無法取得相機清單，請確認權限。");
+            resultDiv.innerText = "無法取得相機清單，請確認權限。";
         });
     </script>
 </body>
