@@ -1,175 +1,316 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>設備狀態總覽</title>
-    <style>
-        * { box-sizing: border-box; }
-        body { font-family: sans-serif; margin: 0; padding: 16px; background: #f8f9fa; color: #222; }
-        h2 { text-align: center; margin: 8px 0 4px; }
-        .toolbar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 14px; color: #555; }
-        .toolbar button { padding: 8px 16px; font-size: 15px; border: none; border-radius: 6px; background: #0d6efd; color: #fff; cursor: pointer; }
-        .toolbar button:disabled { background: #9bb8e8; }
-        .back-btn { padding: 8px 16px; font-size: 15px; border: none; border-radius: 6px; background: #6c757d; color: #fff; text-decoration: none; display: inline-block; }
-        .back-btn:hover { background: #5c636a; }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>借還紀錄查詢</title>
+  <style>
+    * { box-sizing: border-box; font-family: "Noto Sans TC", sans-serif; }
+    body { margin: 0; padding: 20px; background-color: #f8f9fa; color: #212529; }
+    .container { max-width: 900px; margin: 0 auto; }
 
-        .summary { display: flex; justify-content: center; gap: 12px; margin-bottom: 16px; }
-        .card { flex: 1; max-width: 180px; padding: 12px; border-radius: 10px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.08); text-align: center; }
-        .card .num { font-size: 30px; font-weight: bold; }
-        .card .label { font-size: 13px; color: #666; }
-        .card.ok .num { color: #198754; }
-        .card.out .num { color: #dc3545; }
+    .top-bar {
+      background: #e9ecef; padding: 12px 16px; border-radius: 8px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      margin-bottom: 18px;
+    }
+    .nav-links a {
+      margin-right: 12px; color: #0d6efd; text-decoration: none; font-weight: bold; font-size: 14px;
+    }
+    .nav-links a:hover { text-decoration: underline; }
+    .logout-btn {
+      padding: 6px 12px; background: #dc3545; color: #fff; border: none;
+      border-radius: 6px; font-weight: bold; cursor: pointer;
+    }
 
-        .section { background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08); padding: 12px; margin-bottom: 16px; max-width: 950px; margin-left: auto; margin-right: auto; }
-        .section h3 { margin: 4px 0 10px; font-size: 17px; }
-        table { width: 100%; border-collapse: collapse; font-size: 15px; }
-        th, td { padding: 8px 6px; border-bottom: 1px solid #eee; text-align: left; }
-        th { background: #f1f3f5; font-weight: bold; }
-        tr:last-child td { border-bottom: none; }
+    h2 { margin: 0 0 6px 0; }
+    .role-badge {
+      display: inline-block; padding: 3px 10px; border-radius: 999px;
+      font-size: 13px; font-weight: bold; background: #dee2e6; color: #343a40; margin-bottom: 16px;
+    }
 
-        .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: bold; }
-        .badge.ok { background: #d1e7dd; color: #0f5132; }
-        .badge.out { background: #f8d7da; color: #842029; }
-        .badge.other { background: #e2e3e5; color: #41464b; }
-        .act-borrow { color: #0d6efd; font-weight: bold; }
-        .act-return { color: #198754; font-weight: bold; }
+    #admin-dashboard {
+      display: none;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: #fff; border-radius: 10px; padding: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06); cursor: pointer;
+      border: 2px solid transparent; transition: transform 0.15s, border-color 0.15s;
+      text-align: center;
+    }
+    .stat-card:hover { transform: translateY(-2px); }
+    .stat-card.active { border-color: #0d6efd; background: #f0f6ff; }
+    .stat-title { font-size: 14px; color: #6c757d; margin-bottom: 6px; }
+    .stat-num { font-size: 26px; font-weight: bold; color: #212529; }
 
-        .filter { display: flex; gap: 8px; margin-bottom: 10px; }
-        .filter input { flex: 1; padding: 8px; font-size: 15px; border: 1px solid #ccc; border-radius: 6px; }
-        .filter select { padding: 8px; font-size: 15px; border: 1px solid #ccc; border-radius: 6px; }
-        .empty { text-align: center; color: #888; padding: 16px; }
-        #error { text-align: center; color: #dc3545; font-weight: bold; min-height: 20px; }
-        @media (max-width: 480px) {
-            table { font-size: 13px; }
-            th, td { padding: 6px 4px; }
-            .hide-sm { display: none; }
-        }
-    </style>
+    .section-card {
+      background: #fff; border-radius: 10px; padding: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 20px;
+    }
+    .section-header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 10px; margin-bottom: 12px;
+    }
+    .section-title { font-size: 18px; font-weight: bold; margin: 0; }
+    .btn-refresh {
+      padding: 6px 12px; border: 1px solid #ced4da; background: #fff;
+      border-radius: 6px; cursor: pointer; font-size: 14px;
+    }
+    .btn-refresh:hover { background: #f1f3f5; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid #dee2e6; text-align: left; }
+    th { background: #f1f3f5; font-weight: bold; }
+
+    .status-tag {
+      display: inline-block; padding: 2px 8px; border-radius: 5px; font-size: 12px; font-weight: bold;
+    }
+    .st-available { background: #d1e7dd; color: #0f5132; }
+    .st-borrowed { background: #fff3cd; color: #664d03; }
+  </style>
 </head>
 <body>
-    <h2>📋 設備狀態總覽</h2>
-    <div class="toolbar">
-        <a href="scan.html" class="back-btn">← 返回掃描借還頁</a>
-        <span id="updated">載入中...</span>
-        <button id="refresh-btn" onclick="loadAll()">🔄 立即更新</button>
-        <label><input type="checkbox" id="auto" checked> 每 10 秒自動更新</label>
-    </div>
-    <div id="error"></div>
-
-    <div class="summary">
-        <div class="card"><div class="num" id="n-total">-</div><div class="label">設備總數</div></div>
-        <div class="card ok"><div class="num" id="n-ok">-</div><div class="label">可借用</div></div>
-        <div class="card out"><div class="num" id="n-out">-</div><div class="label">借出中</div></div>
+  <div class="container">
+    <div class="top-bar">
+      <div>
+        <span id="user-info">👤 載入中...</span>
+      </div>
+      <div class="nav-links">
+        <a href="scan.html">📷 返回掃描頁</a>
+        <a href="status.html">📋 設備狀態總覽</a>
+        <button class="logout-btn" onclick="logout()">登出</button>
+      </div>
     </div>
 
-    <div class="section">
-        <h3>設備清單</h3>
-        <div class="filter">
-            <input id="search" type="text" placeholder="搜尋編號／名稱／廠牌" oninput="renderList()">
-            <select id="status-filter" onchange="renderList()">
-                <option value="">全部狀態</option>
-                <option value="可借用">可借用</option>
-                <option value="借出中">借出中</option>
-            </select>
-        </div>
+    <h2>📄 借還紀錄查詢</h2>
+    <div id="role-badge" class="role-badge">身分：檢查中</div>
+
+    <div id="admin-dashboard">
+      <div id="card-all" class="stat-card active" onclick="switchAdminView('all')">
+        <div class="stat-title">所有設備（點擊切換清單）</div>
+        <div id="num-total" class="stat-num">0</div>
+      </div>
+      <div id="card-borrowed" class="stat-card" onclick="switchAdminView('borrowed')">
+        <div class="stat-title">已借出（點擊切換清單）</div>
+        <div id="num-borrowed" class="stat-num">0</div>
+      </div>
+      <div id="card-available" class="stat-card" onclick="switchAdminView('available')">
+        <div class="stat-title">剩餘可借（點擊切換清單）</div>
+        <div id="num-available" class="stat-num">0</div>
+      </div>
+    </div>
+
+    <div id="admin-eq-section" class="section-card" style="display: none;">
+      <div class="section-header">
+        <h3 id="eq-list-title" class="section-title">所有設備清單</h3>
+        <button class="btn-refresh" onclick="switchAdminView('logs')">切換回借還紀錄</button>
+      </div>
+      <div class="table-wrap">
         <table>
-            <thead><tr><th>編號</th><th>名稱</th><th class="hide-sm">廠牌</th><th>狀態</th></tr></thead>
-            <tbody id="list-body"><tr><td colspan="4" class="empty">載入中...</td></tr></tbody>
+          <thead>
+            <tr>
+              <th>設備編號</th>
+              <th>設備名稱</th>
+              <th>廠牌</th>
+              <th>目前狀態</th>
+            </tr>
+          </thead>
+          <tbody id="eq-tbody"></tbody>
         </table>
+      </div>
     </div>
 
-    <div class="section">
-        <h3>最近借還紀錄</h3>
+    <div id="log-section" class="section-card">
+      <div class="section-header">
+        <h3 id="log-title" class="section-title">借還紀錄清單</h3>
+        <button class="btn-refresh" onclick="loadData()">🔄 重新整理</button>
+      </div>
+      <div class="table-wrap">
         <table>
-            <thead><tr><th>時間</th><th>編號</th><th>名稱</th><th>動作</th><th class="hide-sm">更新後狀態</th><th>操作人員</th></tr></thead>
-            <tbody id="log-body"><tr><td colspan="6" class="empty">尚無紀錄</td></tr></tbody>
+          <thead>
+            <tr>
+              <th>時間</th>
+              <th>設備編號</th>
+              <th>名稱</th>
+              <th>廠牌</th>
+              <th>動作</th>
+              <th>更新後狀態</th>
+              <th>操作人員</th>
+            </tr>
+          </thead>
+          <tbody id="log-tbody">
+            <tr><td colspan="7">載入中...</td></tr>
+          </tbody>
         </table>
+      </div>
     </div>
+  </div>
 
-    <script>
-        // ★★★ 請確認此處為您最新的 GAS 網頁應用程式網址 ★★★
-        const API_URL = "https://script.google.com/macros/s/AKfycbx4SDTkvKEwUwMriTVy-NNDQ2g5Yy_SoUbtAwSmPlQISgk9Ie1xOj2FTaU0CaXxWvo-/exec";
-        const LOG_LIMIT = 50;
+  <script>
+    // ★★★ 請替換為你自己的 GAS 網頁應用程式網址（/exec）★★★
+    const API_URL = "https://script.google.com/macros/s/AKfycbx4SDTkvKEwUwMriTVy-NNDQ2g5Yy_SoUbtAwSmPlQISgk9Ie1xOj2FTaU0CaXxWvo-/exec";
+    const IDLE_TIMEOUT_MS = 2 * 60 * 1000;
 
-        let items = [];
-        let timer = null;
+    function forceLogoutToHome() {
+      sessionStorage.removeItem("eq_user");
+      sessionStorage.removeItem("eq_login_at");
+      window.location.replace("index.html");
+    }
 
-        function esc(s) {
-            return String(s || "").replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const userRaw = sessionStorage.getItem("eq_user");
+    const loginAt = Number(sessionStorage.getItem("eq_login_at") || "0");
+    if (!userRaw || !loginAt || (Date.now() - loginAt > IDLE_TIMEOUT_MS)) {
+      forceLogoutToHome();
+    }
+
+    const currentUser = JSON.parse(userRaw);
+    const userRole = String(currentUser.role || "").toLowerCase().trim();
+    const isAdmin = (userRole === "admin");
+
+    function refreshActivity() {
+      if (sessionStorage.getItem("eq_user")) {
+        sessionStorage.setItem("eq_login_at", String(Date.now()));
+      }
+    }
+    ["click", "touchstart", "keydown", "mousemove"].forEach(evt => {
+      window.addEventListener(evt, refreshActivity, { passive: true });
+    });
+    setInterval(() => {
+      const last = Number(sessionStorage.getItem("eq_login_at") || "0");
+      if (!sessionStorage.getItem("eq_user") || !last || (Date.now() - last >= IDLE_TIMEOUT_MS)) {
+        forceLogoutToHome();
+      }
+    }, 5000);
+
+    function logout() {
+      forceLogoutToHome();
+    }
+
+    document.getElementById("user-info").innerHTML =
+      `👤 登入帳號：<b>${escapeHtml(currentUser.name)}</b> (${escapeHtml(currentUser.user_id)})`;
+    document.getElementById("role-badge").textContent =
+      isAdmin ? "身分：管理者（admin）— 可檢視全校設備看板與所有紀錄"
+              : `身分：一般使用者（${escapeHtml(currentUser.role || "user")}）— 僅顯示個人紀錄`;
+
+    if (isAdmin) {
+      document.getElementById("admin-dashboard").style.display = "grid";
+      document.getElementById("log-title").textContent = "全校借還紀錄清單";
+    } else {
+      document.getElementById("admin-dashboard").style.display = "none";
+      document.getElementById("log-title").textContent = "我的借還紀錄清單";
+    }
+
+    let cachedEquipment = [];
+
+    function switchAdminView(mode) {
+      refreshActivity();
+      if (!isAdmin) return;
+
+      document.getElementById("card-all").classList.toggle("active", mode === "all");
+      document.getElementById("card-borrowed").classList.toggle("active", mode === "borrowed");
+      document.getElementById("card-available").classList.toggle("active", mode === "available");
+
+      const eqSection = document.getElementById("admin-eq-section");
+      const eqTitle = document.getElementById("eq-list-title");
+
+      if (mode === "logs") {
+        eqSection.style.display = "none";
+        return;
+      }
+
+      eqSection.style.display = "block";
+      let filtered = cachedEquipment;
+      if (mode === "all") {
+        eqTitle.textContent = "所有設備清單";
+      } else if (mode === "borrowed") {
+        eqTitle.textContent = "已借出設備清單";
+        filtered = cachedEquipment.filter(item => item.status === "借出中");
+      } else if (mode === "available") {
+        eqTitle.textContent = "剩餘可借設備清單";
+        filtered = cachedEquipment.filter(item => item.status === "可借用");
+      }
+
+      renderEquipmentTable(filtered);
+    }
+
+    function renderEquipmentTable(items) {
+      const tbody = document.getElementById("eq-tbody");
+      if (!items || items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4">目前沒有符合的設備</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = items.map(item => {
+        const tagClass = item.status === "可借用" ? "st-available" : "st-borrowed";
+        return `
+          <tr>
+            <td>${escapeHtml(item.id)}</td>
+            <td>${escapeHtml(item.name)}</td>
+            <td>${escapeHtml(item.brand)}</td>
+            <td><span class="status-tag ${tagClass}">${escapeHtml(item.status)}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderLogTable(records) {
+      const tbody = document.getElementById("log-tbody");
+      if (!records || records.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7">查無借還紀錄</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = records.map(r => `
+        <tr>
+          <td>${escapeHtml(r.time)}</td>
+          <td>${escapeHtml(r.id)}</td>
+          <td>${escapeHtml(r.name)}</td>
+          <td>${escapeHtml(r.brand)}</td>
+          <td>${escapeHtml(r.action)}</td>
+          <td>${escapeHtml(r.status)}</td>
+          <td>${escapeHtml(r.operator)}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function loadData() {
+      try {
+        const url = `${API_URL}?action=log&limit=200&user_id=${encodeURIComponent(currentUser.user_id)}&role=${encodeURIComponent(currentUser.role || "")}`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        renderLogTable(data.records || []);
+
+        if (isAdmin && data.summary) {
+          document.getElementById("num-total").textContent = data.summary.total ?? 0;
+          document.getElementById("num-borrowed").textContent = data.summary.borrowed ?? 0;
+          document.getElementById("num-available").textContent = data.summary.available ?? 0;
+          cachedEquipment = data.equipmentItems || [];
+          if (document.getElementById("admin-eq-section").style.display === "block") {
+            const activeCard = document.querySelector(".stat-card.active");
+            const currentFilter = activeCard && activeCard.id === "card-borrowed"
+              ? "borrowed"
+              : (activeCard && activeCard.id === "card-available" ? "available" : "all");
+            switchAdminView(currentFilter);
+          }
         }
+      } catch (err) {
+        console.error(err);
+        document.getElementById("log-tbody").innerHTML = `<tr><td colspan="7">讀取紀錄失敗</td></tr>`;
+      }
+    }
 
-        function badge(status) {
-            if (status === "可借用") return '<span class="badge ok">可借用</span>';
-            if (status === "借出中") return '<span class="badge out">借出中</span>';
-            return '<span class="badge other">' + esc(status || "未設定") + '</span>';
-        }
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
 
-        function renderList() {
-            const q = document.getElementById('search').value.trim().toLowerCase();
-            const sf = document.getElementById('status-filter').value;
-            const rows = items.filter(it => {
-                if (sf && it.status !== sf) return false;
-                if (!q) return true;
-                return (it.id + it.name + it.brand).toLowerCase().includes(q);
-            });
-            const body = document.getElementById('list-body');
-            if (!rows.length) {
-                body.innerHTML = '<tr><td colspan="4" class="empty">沒有符合的設備</td></tr>';
-                return;
-            }
-            body.innerHTML = rows.map(it =>
-                `<tr><td>${esc(it.id)}</td><td>${esc(it.name)}</td><td class="hide-sm">${esc(it.brand)}</td><td>${badge(it.status)}</td></tr>`
-            ).join('');
-        }
-
-        function renderLog(records) {
-            const body = document.getElementById('log-body');
-            if (!records.length) {
-                body.innerHTML = '<tr><td colspan="6" class="empty">尚無紀錄</td></tr>';
-                return;
-            }
-            body.innerHTML = records.map(r => {
-                const cls = r.action === "借用" ? "act-borrow" : "act-return";
-                return `<tr><td>${esc(r.time)}</td><td>${esc(r.id)}</td><td>${esc(r.name)}</td>` +
-                       `<td class="${cls}">${esc(r.action)}</td><td class="hide-sm">${badge(r.status)}</td><td>${esc(r.operator || "-")}</td></tr>`;
-            }).join('');
-        }
-
-        async function loadAll() {
-            const btn = document.getElementById('refresh-btn');
-            btn.disabled = true;
-            document.getElementById('error').innerText = "";
-            try {
-                const [listRes, logRes] = await Promise.all([
-                    fetch(API_URL + "?action=list").then(r => r.json()),
-                    fetch(API_URL + "?action=log&limit=" + LOG_LIMIT).then(r => r.json())
-                ]);
-                items = listRes.items || [];
-                document.getElementById('n-total').innerText = items.length;
-                document.getElementById('n-ok').innerText = items.filter(i => i.status === "可借用").length;
-                document.getElementById('n-out').innerText = items.filter(i => i.status === "借出中").length;
-                document.getElementById('updated').innerText = "最後更新：" + (listRes.updatedAt || new Date().toLocaleString());
-                renderList();
-                renderLog(logRes.records || []);
-            } catch (err) {
-                console.error(err);
-                document.getElementById('error').innerText = "讀取資料失敗，請確認 GAS 網址與部署狀態。";
-            } finally {
-                btn.disabled = false;
-            }
-        }
-
-        function setAuto() {
-            if (timer) { clearInterval(timer); timer = null; }
-            if (document.getElementById('auto').checked) {
-                timer = setInterval(loadAll, 10000);
-            }
-        }
-        document.getElementById('auto').addEventListener('change', setAuto);
-
-        loadAll();
-        setAuto();
-    </script>
+    loadData();
+  </script>
 </body>
 </html>
