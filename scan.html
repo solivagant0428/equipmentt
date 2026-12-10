@@ -18,15 +18,9 @@
             white-space: pre-wrap; line-height: 1.5; min-height: 60px;
             max-width: 450px; padding: 12px; border-radius: 8px; border: 2px solid transparent;
         }
-        #result.msg-ok {
-            color: #155724; background-color: #d4edda; border-color: #28a745;
-        }
-        #result.msg-err {
-            color: #842029; background-color: #f8d7da; border-color: #dc3545;
-        }
-        #result.msg-info {
-            color: #084298; background-color: #cfe2ff; border-color: #0d6efd;
-        }
+        #result.msg-ok { color: #155724; background-color: #d4edda; border-color: #28a745; }
+        #result.msg-err { color: #842029; background-color: #f8d7da; border-color: #dc3545; }
+        #result.msg-info { color: #084298; background-color: #cfe2ff; border-color: #0d6efd; }
         #camera-select {
             margin-bottom: 15px; padding: 8px; font-size: 16px;
             border-radius: 5px; width: 100%; max-width: 320px;
@@ -42,7 +36,6 @@
         }
         #logout-btn:hover { background: #bb2d3b; }
 
-        /* 借出與歸還獨立分開的區塊 */
         .action-grid {
             display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
             max-width: 450px; margin: 0 auto 14px auto;
@@ -62,20 +55,20 @@
         .btn-return { background: #198754; }
         .btn-return:hover { background: #157347; }
         .person-tag {
-            font-size: 13px; color: #495057; background: rgba(255,255,255,0.85);
+            font-size: 13px; color: #495057; background: rgba(255,255,255,0.9);
             padding: 6px 8px; border-radius: 6px; border: 1px solid #e9ecef; word-break: break-all;
         }
 
-        #mode-hint { font-size: 15px; margin-bottom: 12px; color: #495057; }
         .nav-links { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
         .nav-link {
             display: inline-block; padding: 8px 16px; font-size: 14px; font-weight: bold;
             border-radius: 6px; background: #495057; color: #fff; text-decoration: none;
         }
-        .nav-link:hover { background: #343a40; }
 
+        /* 僅管理員顯示：手動輸入借還 */
         #manual-box {
-            max-width: 450px; margin: 16px auto 0 auto; display: flex; gap: 8px; justify-content: center;
+            display: none; max-width: 450px; margin: 16px auto 0 auto;
+            gap: 8px; justify-content: center; align-items: center;
         }
         #manual-id {
             flex: 1; max-width: 220px; padding: 8px 12px; font-size: 16px;
@@ -89,38 +82,36 @@
 </head>
 <body>
     <div id="user-bar">
-        <span id="user-display">👤 載入中...</span>
+        <span id="user-display">載入中...</span>
         <button id="logout-btn" onclick="logout()">登出</button>
     </div>
 
-    <h2>📷 設備借用／歸還系統</h2>
+    <h2>設備借用／歸還</h2>
 
-    <!-- 借用與歸還按鈕分開，各自顯示對應人員資訊 -->
     <div class="action-grid">
         <div id="card-borrow" class="action-card active-borrow">
-            <button id="btn-borrow" class="action-btn btn-borrow" onclick="setMode('borrow')">📤 借出</button>
-            <div id="borrower-info" class="person-tag">借用人：載入中...</div>
+            <button id="btn-borrow" class="action-btn btn-borrow" onclick="setMode('borrow')">借出</button>
+            <div id="borrower-info" class="person-tag">借用人：</div>
         </div>
         <div id="card-return" class="action-card">
-            <button id="btn-return" class="action-btn btn-return" onclick="setMode('return')">📥 歸還</button>
-            <div id="returner-info" class="person-tag">歸還人：載入中...</div>
+            <button id="btn-return" class="action-btn btn-return" onclick="setMode('return')">歸還</button>
+            <div id="returner-info" class="person-tag">歸還人：</div>
         </div>
     </div>
 
-    <div id="mode-hint">目前選擇：<b>📤 借出模式</b>（掃描後將設備改為「借出中」）</div>
-
     <div class="nav-links">
-        <a class="nav-link" href="status.html">📜 借還紀錄與狀態查詢</a>
+        <a class="nav-link" href="status.html">紀錄與狀態查詢</a>
     </div>
 
     <select id="camera-select" aria-label="選擇相機"></select>
 
     <div id="reader"></div>
-    <div id="result" class="msg-info">相機啟動中，請稍候...</div>
+    <div id="result" class="msg-info">相機啟動中...</div>
 
+    <!-- 僅管理員可手動輸入編號借還 -->
     <div id="manual-box">
-        <input type="text" id="manual-id" placeholder="或手動輸入設備編號" inputmode="text">
-        <button id="manual-submit" type="button" onclick="submitManualId()">送出</button>
+        <input type="text" id="manual-id" placeholder="管理員手動輸入編號" inputmode="text">
+        <button id="manual-submit" type="button" onclick="submitManualId()">手動送出</button>
     </div>
 
     <script>
@@ -132,14 +123,19 @@
             window.location.replace("index.html");
         } else {
             const currentUser = JSON.parse(currentUserRaw);
+            const isAdmin = String(currentUser.role || "").toLowerCase().trim() === "admin";
             const operatorInfo = `${currentUser.user_id} ${currentUser.name}`;
 
             document.getElementById("user-display").innerHTML =
-                `👤 <b>${escapeHtml(currentUser.name)}</b> (${escapeHtml(currentUser.user_id)})`;
+                `<b>${escapeHtml(currentUser.name)}</b> (${escapeHtml(currentUser.user_id)})`;
             document.getElementById("borrower-info").innerHTML =
                 `借用人：<b>${escapeHtml(currentUser.name)}</b>`;
             document.getElementById("returner-info").innerHTML =
                 `歸還人：<b>${escapeHtml(currentUser.name)}</b>`;
+
+            if (isAdmin) {
+                document.getElementById("manual-box").style.display = "flex";
+            }
 
             function logout() {
                 sessionStorage.removeItem("eq_user");
@@ -151,16 +147,18 @@
             function touchActivity() {
                 sessionStorage.setItem("eq_last_active", String(Date.now()));
             }
-            ["click", "keydown", "touchstart", "mousemove"].forEach(evt => {
-                window.addEventListener(evt, touchActivity, { passive: true });
-            });
-            setInterval(() => {
-                const last = parseInt(sessionStorage.getItem("eq_last_active") || "0", 10);
-                if (!last || (Date.now() - last) >= IDLE_TIMEOUT_MS) {
-                    alert("已閒置超過 2 分鐘，系統已自動登出。");
-                    logout();
-                }
-            }, 5000);
+
+            if (!isAdmin) {
+                ["click", "keydown", "touchstart", "mousemove"].forEach(evt => {
+                    window.addEventListener(evt, touchActivity, { passive: true });
+                });
+                setInterval(() => {
+                    const last = parseInt(sessionStorage.getItem("eq_last_active") || "0", 10);
+                    if (!last || (Date.now() - last) >= IDLE_TIMEOUT_MS) {
+                        logout();
+                    }
+                }, 5000);
+            }
 
             let currentMode = "borrow";
             let isProcessing = false;
@@ -178,15 +176,12 @@
             }
 
             window.setMode = function(mode) {
-                touchActivity();
+                if (!isAdmin) touchActivity();
                 currentMode = mode;
                 document.getElementById("card-borrow").className = "action-card" + (mode === "borrow" ? " active-borrow" : "");
                 document.getElementById("card-return").className = "action-card" + (mode === "return" ? " active-return" : "");
-                document.getElementById("mode-hint").innerHTML = mode === "borrow"
-                    ? `目前選擇：<b>📤 借出模式</b>（借用人：<b>${escapeHtml(currentUser.name)}</b>）`
-                    : `目前選擇：<b>📥 歸還模式</b>（歸還人：<b>${escapeHtml(currentUser.name)}</b>）`;
                 if (!isProcessing) {
-                    setResult("info", "請對準 QR Code 進行掃描...");
+                    setResult("info", mode === "borrow" ? "借出模式：請對準 QR Code" : "歸還模式：請對準 QR Code");
                 }
             };
 
@@ -204,23 +199,22 @@
                 if (resetTimer) clearTimeout(resetTimer);
                 resetTimer = setTimeout(() => {
                     isProcessing = false;
-                    setResult("info", "請對準下一個 QR Code 進行掃描...");
+                    setResult("info", "請對準 QR Code");
                 }, delayMs);
             }
 
             function processEquipmentAction(rawCode) {
                 if (isProcessing) return;
-                touchActivity();
+                if (!isAdmin) touchActivity();
 
                 const equipmentId = parseEquipmentId(rawCode);
                 if (!equipmentId) {
-                    setResult("err", "讀取到的設備編號為空，請重試。");
+                    setResult("err", "設備編號為空");
                     return;
                 }
 
                 isProcessing = true;
-                const actionText = currentMode === "borrow" ? "借出" : "歸還";
-                setResult("info", `讀取到編號：${equipmentId}\n操作人：${currentUser.name}\n${actionText}處理中...`);
+                setResult("info", `編號：${equipmentId}\n處理中...`);
 
                 const url = API_URL
                     + "?id=" + encodeURIComponent(equipmentId)
@@ -233,11 +227,11 @@
                         return response.json();
                     })
                     .then(data => {
-                        setResult(data.success ? "ok" : "err", data.message || "操作完成");
+                        setResult(data.success ? "ok" : "err", data.message || "完成");
                         scheduleReset(3500);
                     })
                     .catch(() => {
-                        setResult("err", "系統連線錯誤，請檢查網路或 GAS 部署權限！");
+                        setResult("err", "連線失敗");
                         scheduleReset(3500);
                     });
             }
@@ -247,10 +241,11 @@
             }
 
             window.submitManualId = function() {
+                if (!isAdmin) return;
                 const input = document.getElementById("manual-id");
                 const val = input.value.trim();
                 if (!val) {
-                    setResult("err", "請先輸入設備編號。");
+                    setResult("err", "請輸入設備編號");
                     return;
                 }
                 processEquipmentAction(val);
@@ -268,14 +263,11 @@
                 html5QrCode.start(cameraId, config, onScanSuccess)
                     .then(() => {
                         isCameraRunning = true;
-                        if (!isProcessing) {
-                            setResult("info", "請對準 QR Code 進行掃描...");
-                        }
+                        if (!isProcessing) setResult("info", "請對準 QR Code");
                     })
-                    .catch(err => {
-                        console.error(err);
+                    .catch(() => {
                         isCameraRunning = false;
-                        setResult("err", "相機啟動失敗，請確認瀏覽器相機權限或改用手動輸入。");
+                        setResult("err", "相機啟動失敗");
                     });
             }
 
@@ -298,21 +290,21 @@
                     startCamera(cameraSelect.value);
 
                     cameraSelect.addEventListener("change", () => {
-                        touchActivity();
+                        if (!isAdmin) touchActivity();
                         if (isCameraRunning) {
                             html5QrCode.stop().then(() => {
                                 isCameraRunning = false;
                                 startCamera(cameraSelect.value);
-                            }).catch(err => console.error("停止鏡頭失敗", err));
+                            }).catch(() => {});
                         } else {
                             startCamera(cameraSelect.value);
                         }
                     });
                 } else {
-                    setResult("info", "找不到可用相機，可使用下方手動輸入設備編號。");
+                    setResult("info", "找不到相機");
                 }
             }).catch(() => {
-                setResult("err", "無法取得相機清單，請確認權限或改用手動輸入。");
+                setResult("err", "無法取得相機清單");
             });
 
             function escapeHtml(str) {
