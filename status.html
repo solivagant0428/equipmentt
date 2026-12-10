@@ -7,7 +7,7 @@
   <style>
     * { box-sizing: border-box; font-family: sans-serif; }
     body { margin: 0; padding: 20px; background-color: #f8f9fa; color: #212529; }
-    .container { max-width: 960px; margin: 0 auto; }
+    .container { max-width: 980px; margin: 0 auto; }
     .top-bar {
       display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
       gap: 10px; background: #e9ecef; padding: 12px 16px; border-radius: 8px; margin-bottom: 18px;
@@ -19,8 +19,10 @@
     .btn.secondary { background: #6c757d; }
     .btn.warning { background: #fd7e14; }
     .btn.danger { background: #dc3545; }
+    .btn.success { background: #198754; }
+    .btn.dark { background: #343a40; }
+    .btn.sm { padding: 5px 10px; font-size: 12px; }
 
-    /* 管理者全校設備統計看板 */
     #admin-dashboard {
       display: none; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px;
     }
@@ -28,96 +30,109 @@
       background: #fff; border: 2px solid #dee2e6; border-radius: 10px; padding: 14px;
       text-align: center; cursor: pointer; transition: 0.15s;
     }
-    .stat-card:hover { border-color: #0d6efd; transform: translateY(-1px); }
     .stat-card.active { border-color: #0d6efd; background: #e7f1ff; }
-    .stat-label { font-size: 14px; color: #6c757d; margin-bottom: 6px; }
-    .stat-num { font-size: 24px; font-weight: bold; color: #212529; }
+    .stat-label { font-size: 15px; font-weight: bold; color: #495057; margin-bottom: 6px; }
+    .stat-num { font-size: 26px; font-weight: bold; color: #212529; }
 
-    /* 管理者查詢指定師生帳密面板 */
-    #lookup-panel {
-      display: none; background: #fff; border: 1px solid #ced4da; border-radius: 10px;
-      padding: 16px; margin-bottom: 18px; box-shadow: 0 2px 6px rgba(0,0,0,0.05);
-    }
-    .lookup-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    .lookup-row input {
-      padding: 8px 12px; border: 1px solid #ced4da; border-radius: 6px; font-size: 15px; min-width: 180px;
-    }
-    #lookup-msg { margin-top: 8px; font-size: 14px; color: #842029; }
-
-    /* 裝置狀態清單區塊 */
     #device-list-card {
       display: none; background: #fff; border-radius: 10px; padding: 16px;
       margin-bottom: 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.06);
     }
+    .device-toolbar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      margin-bottom: 12px;
+    }
+    .device-toolbar input {
+      padding: 8px 12px; border: 1px solid #ced4da; border-radius: 6px; font-size: 14px; min-width: 220px;
+    }
     .device-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 10px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px;
     }
     .device-item {
-      border: 1px solid #dee2e6; border-radius: 8px; padding: 10px 12px; background: #fdfdfe; font-size: 14px;
+      border: 1px solid #dee2e6; border-radius: 8px; padding: 10px 12px; background: #fdfdfe;
+      font-size: 14px; display: flex; flex-direction: column; gap: 8px;
     }
+    .device-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .reason-text {
+      font-size: 12px; color: #842029; background: #fff5f5; border-left: 3px solid #dc3545;
+      padding: 4px 8px; border-radius: 4px; word-break: break-all;
+    }
+    .st-badge { font-size: 12px; padding: 2px 7px; border-radius: 4px; font-weight: bold; }
+    .st-ok { background: #d1e7dd; color: #0f5132; }
+    .st-out { background: #cfe2ff; color: #084298; }
+    .st-bad { background: #f8d7da; color: #842029; }
 
     .card { background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
-    .filter-info { font-size: 14px; color: #555; margin-bottom: 12px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th, td { padding: 10px 8px; border-bottom: 1px solid #dee2e6; text-align: left; }
     th { background: #f1f3f5; font-weight: bold; }
     .badge-borrow { background: #cfe2ff; color: #084298; padding: 3px 8px; border-radius: 4px; font-weight: bold; }
     .badge-return { background: #d1e7dd; color: #0f5132; padding: 3px 8px; border-radius: 4px; font-weight: bold; }
+    .badge-other { background: #f8d7da; color: #842029; padding: 3px 8px; border-radius: 4px; font-weight: bold; }
+
+    /* 小視窗 Modal */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+      align-items: center; justify-content: center; padding: 16px; z-index: 999;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #fff; border-radius: 12px; width: 100%; max-width: 780px; max-height: 85vh;
+      overflow-y: auto; padding: 20px; box-shadow: 0 8px 28px rgba(0,0,0,0.2);
+    }
+    .modal-box.small-modal { max-width: 440px; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .modal-form { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .modal-form input, .reason-textarea {
+      padding: 8px 12px; border: 1px solid #ced4da; border-radius: 6px; font-size: 14px; width: 100%;
+    }
+    .modal-form input { flex: 1; min-width: 150px; width: auto; }
+    .reason-textarea { min-height: 90px; resize: vertical; margin-top: 6px; margin-bottom: 12px; }
+    #modal-msg { margin-bottom: 10px; font-size: 14px; font-weight: bold; }
   </style>
 </head>
 <body>
 <div class="container">
   <div class="top-bar">
-    <span id="user-info">👤 載入中...</span>
+    <span id="user-info">載入中...</span>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <a class="btn secondary" href="scan.html">📷 借還操作頁</a>
-      <button id="btn-toggle-lookup" class="btn warning" style="display:none;" onclick="toggleLookup()">🔑 查詢師生紀錄</button>
-      <button class="btn" onclick="loadAll()">🔄 重新整理</button>
+      <a class="btn secondary" href="scan.html">借還操作</a>
+      <button id="btn-show-unavailable" class="btn dark" style="display:none;" onclick="showUnavailableDevices()">不可借</button>
+      <button id="btn-open-modal" class="btn warning" style="display:none;" onclick="openLookupModal()">查詢師生紀錄</button>
+      <button class="btn" onclick="loadAll()">重新整理</button>
       <button class="btn danger" onclick="logout()">登出</button>
     </div>
   </div>
 
-  <h2>📜 借還紀錄與裝置狀態</h2>
+  <h2>借還紀錄</h2>
 
-  <!-- 僅管理員顯示：全校設備統計看板 -->
+  <!-- 僅管理員顯示：三個統計區塊 -->
   <div id="admin-dashboard">
     <div class="stat-card active" id="card-all" onclick="setDeviceTab('all')">
-      <div class="stat-label">所有設備（編號＋名稱）</div>
+      <div class="stat-label">所有設備</div>
       <div class="stat-num" id="count-all">0</div>
     </div>
     <div class="stat-card" id="card-borrowed" onclick="setDeviceTab('borrowed')">
-      <div class="stat-label">已借出（編號＋名稱＋借用人）</div>
+      <div class="stat-label">已借出</div>
       <div class="stat-num" id="count-borrowed">0</div>
     </div>
     <div class="stat-card" id="card-available" onclick="setDeviceTab('available')">
-      <div class="stat-label">剩餘可借（編號＋名稱）</div>
+      <div class="stat-label">剩餘可借</div>
       <div class="stat-num" id="count-available">0</div>
     </div>
   </div>
 
-  <!-- 僅管理員顯示：輸入師生帳密檢視其所有借還紀錄 -->
-  <div id="lookup-panel">
-    <strong>🔑 輸入學生或老師帳號密碼查詢其所有借還紀錄</strong>
-    <div class="lookup-row" style="margin-top:10px;">
-      <input type="text" id="target-user-id" placeholder="輸入師生帳號">
-      <input type="password" id="target-password" placeholder="輸入師生密碼">
-      <button class="btn" onclick="queryTargetUserLog()">查詢紀錄</button>
-      <button class="btn secondary" onclick="clearTargetUserLog()">顯示全部紀錄</button>
-    </div>
-    <div id="lookup-msg"></div>
-  </div>
-
-  <!-- 僅管理員顯示：依點選統計卡片切換的裝置清單 -->
+  <!-- 僅管理員顯示：裝置清單 -->
   <div id="device-list-card">
-    <strong id="device-list-title">所有設備清單</strong>
+    <div class="device-toolbar">
+      <strong id="device-list-title">所有設備</strong>
+      <input type="text" id="device-search" placeholder="查詢裝置編號或名稱..." oninput="renderDeviceGrid()">
+    </div>
     <div id="device-list-grid" class="device-grid"></div>
   </div>
 
+  <!-- 合併後的單一借還紀錄表 -->
   <div class="card">
-    <div class="filter-info">
-      <span id="scope-hint">資料範圍載入中...</span>
-      <span id="active-filter-hint"></span>
-    </div>
     <div style="overflow-x:auto;">
       <table>
         <thead>
@@ -139,6 +154,56 @@
   </div>
 </div>
 
+<!-- 管理者查詢師生帳密小視窗 -->
+<div id="lookup-modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 style="margin:0;">查詢師生借還紀錄</h3>
+      <button class="btn secondary sm" onclick="closeLookupModal()">關閉</button>
+    </div>
+    <div class="modal-form">
+      <input type="text" id="modal-user-id" placeholder="帳號">
+      <input type="password" id="modal-password" placeholder="密碼">
+      <button class="btn" onclick="submitModalLookup()">查詢</button>
+    </div>
+    <div id="modal-msg"></div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>時間</th>
+            <th>設備編號</th>
+            <th>設備名稱</th>
+            <th>廠牌</th>
+            <th>動作</th>
+            <th>更新後狀態</th>
+            <th>操作人員</th>
+          </tr>
+        </thead>
+        <tbody id="modal-log-tbody">
+          <tr><td colspan="7" style="text-align:center;">請輸入帳號與密碼查詢</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 故障原因填寫留白小視窗 -->
+<div id="reason-modal" class="modal-backdrop">
+  <div class="modal-box small-modal">
+    <div class="modal-header">
+      <h3 id="reason-modal-title" style="margin:0;">設為不可借用</h3>
+      <button class="btn secondary sm" onclick="closeReasonModal()">取消</button>
+    </div>
+    <label for="fault-reason" style="font-size:14px; font-weight:bold;">故障原因（留白填寫，可選填）：</label>
+    <textarea id="fault-reason" class="reason-textarea" placeholder="請書寫故障原因，例如：螢幕破裂、電池老化、無法開機..."></textarea>
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button class="btn secondary sm" onclick="closeReasonModal()">取消</button>
+      <button class="btn danger sm" onclick="confirmReasonStatus()">確認更新狀態</button>
+    </div>
+  </div>
+</div>
+
 <script>
   const API_URL = "https://script.google.com/macros/s/AKfycby6sh54jPfLnC95gxAflIFXDCmIy-ZEOSsQ6DA4Ra28uQcIX1KxS85R073aDrqVFHeH/exec";
   const IDLE_TIMEOUT_MS = 2 * 60 * 1000;
@@ -153,7 +218,7 @@
     const operatorStr = `${user.user_id} ${user.name}`;
 
     document.getElementById("user-info").innerHTML =
-      `👤 <b>${escapeHtml(user.name)}</b> (${escapeHtml(user.user_id)})｜角色：<b>${escapeHtml(user.role || "一般使用者")}</b>`;
+      `<b>${escapeHtml(user.name)}</b> (${escapeHtml(user.user_id)})`;
 
     function logout() {
       sessionStorage.removeItem("eq_user");
@@ -162,135 +227,220 @@
     }
     window.logout = logout;
 
-    setInterval(() => {
-      const last = parseInt(sessionStorage.getItem("eq_last_active") || "0", 10);
-      if (!last || (Date.now() - last) >= IDLE_TIMEOUT_MS) {
-        alert("已閒置超過 2 分鐘，系統已自動登出。");
-        logout();
-      }
-    }, 5000);
+    if (!isAdmin) {
+      setInterval(() => {
+        const last = parseInt(sessionStorage.getItem("eq_last_active") || "0", 10);
+        if (!last || (Date.now() - last) >= IDLE_TIMEOUT_MS) {
+          logout();
+        }
+      }, 5000);
+    }
 
     let allRecords = [];
     let equipmentItems = [];
-    let activeHolderMap = {}; // 設備編號 -> 目前借用人
+    let activeHolderMap = {};
+    let faultReasonMap = {}; // 設備編號 -> 最新故障原因
     let currentDeviceTab = "all";
-    let customRecords = null;
-    let customLabel = "";
+    let pendingStatusEqId = "";
+    let pendingNextStatus = "";
 
     if (isAdmin) {
       document.getElementById("admin-dashboard").style.display = "grid";
       document.getElementById("device-list-card").style.display = "block";
-      document.getElementById("btn-toggle-lookup").style.display = "inline-block";
-      document.getElementById("scope-hint").textContent = "目前權限：管理員（可查看全體借還紀錄與全校設備狀態）";
+      document.getElementById("btn-show-unavailable").style.display = "inline-block";
+      document.getElementById("btn-open-modal").style.display = "inline-block";
     } else {
       document.getElementById("admin-dashboard").style.display = "none";
       document.getElementById("device-list-card").style.display = "none";
-      document.getElementById("lookup-panel").style.display = "none";
-      document.getElementById("btn-toggle-lookup").style.display = "none";
-      document.getElementById("scope-hint").textContent = `目前權限：一般使用者（僅顯示「${operatorStr}」自己的借還紀錄）`;
+      document.getElementById("btn-show-unavailable").style.display = "none";
+      document.getElementById("btn-open-modal").style.display = "none";
     }
 
-    window.toggleLookup = function() {
+    window.openLookupModal = function() {
       if (!isAdmin) return;
-      const panel = document.getElementById("lookup-panel");
-      panel.style.display = panel.style.display === "block" ? "none" : "block";
+      document.getElementById("lookup-modal").classList.add("open");
     };
 
-    window.queryTargetUserLog = async function() {
-      if (!isAdmin) return;
-      const targetId = document.getElementById("target-user-id").value.trim();
-      const targetPass = document.getElementById("target-password").value;
-      const msgEl = document.getElementById("lookup-msg");
-      msgEl.textContent = "";
+    window.closeLookupModal = function() {
+      document.getElementById("lookup-modal").classList.remove("open");
+    };
 
-      if (!targetId || !targetPass) {
-        msgEl.textContent = "請輸入帳號與密碼。";
+    window.submitModalLookup = async function() {
+      if (!isAdmin) return;
+      const tid = document.getElementById("modal-user-id").value.trim();
+      const tpass = document.getElementById("modal-password").value;
+      const msgEl = document.getElementById("modal-msg");
+      const tbody = document.getElementById("modal-log-tbody");
+
+      if (!tid || !tpass) {
+        msgEl.style.color = "#842029";
+        msgEl.textContent = "請輸入帳號與密碼";
         return;
       }
 
       msgEl.style.color = "#084298";
-      msgEl.textContent = "驗證與查詢中...";
+      msgEl.textContent = "查詢中...";
 
       try {
-        const url = `${API_URL}?action=admin_user_log&admin_role=${encodeURIComponent(role)}&target_user_id=${encodeURIComponent(targetId)}&target_password=${encodeURIComponent(targetPass)}`;
+        const url = `${API_URL}?action=admin_user_log&admin_role=${encodeURIComponent(role)}&target_user_id=${encodeURIComponent(tid)}&target_password=${encodeURIComponent(tpass)}`;
         const res = await fetch(url, { redirect: "follow" });
         const data = await res.json();
         if (!data.success) {
           msgEl.style.color = "#842029";
-          msgEl.textContent = data.message || "查詢失敗";
+          msgEl.textContent = data.message || "驗證失敗";
           return;
         }
         msgEl.style.color = "#155724";
-        msgEl.textContent = `已驗證「${data.targetUser.name} (${data.targetUser.user_id})」，共 ${data.records.length} 筆紀錄。`;
-        customRecords = data.records || [];
-        customLabel = `指定師生紀錄：${data.targetUser.user_id} ${data.targetUser.name}`;
-        renderTable();
+        msgEl.textContent = `${data.targetUser.name} (${data.targetUser.user_id})`;
+        renderRowsToTbody(tbody, data.records || []);
       } catch (err) {
         msgEl.style.color = "#842029";
-        msgEl.textContent = "查詢發生錯誤，請稍後再試。";
+        msgEl.textContent = "查詢失敗";
       }
-    };
-
-    window.clearTargetUserLog = function() {
-      customRecords = null;
-      customLabel = "";
-      document.getElementById("target-user-id").value = "";
-      document.getElementById("target-password").value = "";
-      document.getElementById("lookup-msg").textContent = "";
-      renderTable();
     };
 
     window.setDeviceTab = function(tab) {
       if (!isAdmin) return;
       currentDeviceTab = tab;
       ["all", "borrowed", "available"].forEach(k => {
-        document.getElementById("card-" + k).classList.toggle("active", k === tab);
+        const el = document.getElementById("card-" + k);
+        if (el) el.classList.toggle("active", k === tab);
       });
       renderDeviceGrid();
     };
 
-    function renderDeviceGrid() {
+    window.showUnavailableDevices = function() {
+      if (!isAdmin) return;
+      currentDeviceTab = "unavailable";
+      ["all", "borrowed", "available"].forEach(k => {
+        const el = document.getElementById("card-" + k);
+        if (el) el.classList.remove("active");
+      });
+      renderDeviceGrid();
+      document.getElementById("device-list-card").scrollIntoView({ behavior: "smooth" });
+    };
+
+    window.openReasonModal = function(eqId, nextStatus) {
+      if (!isAdmin) return;
+      pendingStatusEqId = eqId;
+      pendingNextStatus = nextStatus;
+      document.getElementById("reason-modal-title").textContent =
+        nextStatus === "不可借用" ? `設為不可借用（${eqId}）` : `恢復可借用（${eqId}）`;
+      document.getElementById("fault-reason").value = faultReasonMap[eqId] || "";
+      document.getElementById("reason-modal").classList.add("open");
+      document.getElementById("fault-reason").focus();
+    };
+
+    window.closeReasonModal = function() {
+      pendingStatusEqId = "";
+      pendingNextStatus = "";
+      document.getElementById("reason-modal").classList.remove("open");
+    };
+
+    window.confirmReasonStatus = async function() {
+      if (!isAdmin || !pendingStatusEqId || !pendingNextStatus) return;
+      const reason = document.getElementById("fault-reason").value.trim();
+      const eqId = pendingStatusEqId;
+      const nextStatus = pendingNextStatus;
+      closeReasonModal();
+
+      try {
+        const url = `${API_URL}?action=set_status&admin_role=${encodeURIComponent(role)}&id=${encodeURIComponent(eqId)}&status=${encodeURIComponent(nextStatus)}&reason=${encodeURIComponent(reason)}&operator=${encodeURIComponent(operatorStr)}`;
+        const res = await fetch(url, { redirect: "follow" });
+        const data = await res.json();
+        if (data.success) {
+          if (nextStatus === "不可借用") {
+            faultReasonMap[eqId] = reason;
+          } else {
+            delete faultReasonMap[eqId];
+          }
+          await loadAll();
+        } else {
+          alert(data.message || "更新失敗");
+        }
+      } catch (err) {
+        alert("連線失敗");
+      }
+    };
+
+    function statusBadge(st) {
+      if (st === "可借用") return `<span class="st-badge st-ok">可借用</span>`;
+      if (st === "借出中") return `<span class="st-badge st-out">借出中</span>`;
+      return `<span class="st-badge st-bad">${escapeHtml(st || "不可借用")}</span>`;
+    }
+
+    window.renderDeviceGrid = function() {
       if (!isAdmin) return;
       const titleEl = document.getElementById("device-list-title");
       const gridEl = document.getElementById("device-list-grid");
+      const q = (document.getElementById("device-search").value || "").trim().toLowerCase();
 
       let list = equipmentItems;
       if (currentDeviceTab === "all") {
-        titleEl.textContent = "所有設備（僅顯示編號與名稱）";
+        titleEl.textContent = "所有設備";
       } else if (currentDeviceTab === "borrowed") {
-        titleEl.textContent = "已借出設備（顯示編號、名稱與借用人）";
+        titleEl.textContent = "已借出";
         list = equipmentItems.filter(item => item.status === "借出中");
-      } else {
-        titleEl.textContent = "剩餘可借設備（僅顯示編號與名稱）";
+      } else if (currentDeviceTab === "available") {
+        titleEl.textContent = "剩餘可借";
         list = equipmentItems.filter(item => item.status === "可借用");
+      } else if (currentDeviceTab === "unavailable") {
+        titleEl.textContent = "不可借用";
+        list = equipmentItems.filter(item => item.status === "不可借用");
+      }
+
+      if (q) {
+        list = list.filter(item =>
+          String(item.id).toLowerCase().includes(q) || String(item.name).toLowerCase().includes(q)
+        );
       }
 
       if (!list.length) {
-        gridEl.innerHTML = `<div class="device-item">目前沒有符合的設備</div>`;
+        gridEl.innerHTML = `<div class="device-item">無符合裝置</div>`;
         return;
       }
 
       gridEl.innerHTML = list.map(item => {
+        const isUnavailable = (item.status === "不可借用");
+        const reasonBox = (isUnavailable && faultReasonMap[item.id])
+          ? `<div class="reason-text">故障原因：${escapeHtml(faultReasonMap[item.id])}</div>`
+          : "";
+
+        const toggleBtn = item.status !== "借出中"
+          ? (isUnavailable
+              ? `<button class="btn success sm" onclick="openReasonModal('${escapeAttr(item.id)}', '可借用')">恢復可借用</button>`
+              : `<button class="btn danger sm" onclick="openReasonModal('${escapeAttr(item.id)}', '不可借用')">不可借用</button>`)
+          : "";
+
         if (currentDeviceTab === "borrowed") {
-          const holder = activeHolderMap[item.id] || "未紀錄";
-          return `<div class="device-item"><b>${escapeHtml(item.id)}</b>｜${escapeHtml(item.name)}<br><small>借用人：${escapeHtml(holder)}</small></div>`;
+          const holder = activeHolderMap[item.id] || "";
+          return `
+            <div class="device-item">
+              <div class="device-head"><b>${escapeHtml(item.id)}｜${escapeHtml(item.name)}</b>${statusBadge(item.status)}</div>
+              <div>借用人：${escapeHtml(holder)}</div>
+            </div>
+          `;
         }
-        return `<div class="device-item"><b>${escapeHtml(item.id)}</b>｜${escapeHtml(item.name)}</div>`;
+
+        return `
+          <div class="device-item">
+            <div class="device-head"><b>${escapeHtml(item.id)}｜${escapeHtml(item.name)}</b>${statusBadge(item.status)}</div>
+            ${reasonBox}
+            ${toggleBtn ? `<div>${toggleBtn}</div>` : ""}
+          </div>
+        `;
       }).join("");
-    }
+    };
 
-    function renderTable() {
-      const tbody = document.getElementById("log-tbody");
-      const rows = (isAdmin && customRecords !== null) ? customRecords : allRecords;
-      document.getElementById("active-filter-hint").textContent = (isAdmin && customRecords !== null) ? customLabel : "顯示全部紀錄";
-
+    function renderRowsToTbody(tbody, rows) {
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">查無符合的紀錄</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">查無紀錄</td></tr>`;
         return;
       }
-
       tbody.innerHTML = rows.map(r => {
-        const badgeClass = r.action === "借用" ? "badge-borrow" : "badge-return";
+        let badgeClass = "badge-other";
+        if (r.action === "借用") badgeClass = "badge-borrow";
+        else if (r.action === "歸還") badgeClass = "badge-return";
         return `
           <tr>
             <td>${escapeHtml(r.time)}</td>
@@ -306,9 +456,9 @@
     }
 
     async function loadAll() {
-      sessionStorage.setItem("eq_last_active", String(Date.now()));
+      if (!isAdmin) sessionStorage.setItem("eq_last_active", String(Date.now()));
       const tbody = document.getElementById("log-tbody");
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">查詢中...</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">載入中...</td></tr>`;
 
       try {
         const logUrl = `${API_URL}?action=log&limit=200&role=${encodeURIComponent(role)}&operator=${encodeURIComponent(operatorStr)}`;
@@ -318,13 +468,18 @@
         allRecords = logData.records || [];
 
         if (isAdmin) {
-          // 依最新紀錄反推目前借出中設備的借用人
           activeHolderMap = {};
+          faultReasonMap = {};
+
           for (let i = 0; i < allRecords.length; i++) {
             const rec = allRecords[i];
             if (!activeHolderMap[rec.id]) {
               if (rec.action === "借用") activeHolderMap[rec.id] = rec.operator;
               else if (rec.action === "歸還") activeHolderMap[rec.id] = "";
+            }
+            if (!faultReasonMap[rec.id] && rec.action === "狀態變更") {
+              const match = String(rec.status || "").match(/不可借用（原因：(.+?)）/);
+              if (match) faultReasonMap[rec.id] = match[1];
             }
           }
 
@@ -347,7 +502,7 @@
           renderDeviceGrid();
         }
 
-        renderTable();
+        renderRowsToTbody(tbody, allRecords);
       } catch (err) {
         window.location.replace("index.html");
       }
@@ -359,6 +514,10 @@
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, "&#39;");
     }
 
     loadAll();
