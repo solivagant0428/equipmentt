@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>借還紀錄查詢</title>
+  <title>借還紀錄與裝置狀態</title>
   <style>
     * { box-sizing: border-box; font-family: sans-serif; }
     body { margin: 0; padding: 20px; background-color: #f8f9fa; color: #212529; }
-    .container { max-width: 900px; margin: 0 auto; }
+    .container { max-width: 960px; margin: 0 auto; }
     .top-bar {
       display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
       gap: 10px; background: #e9ecef; padding: 12px 16px; border-radius: 8px; margin-bottom: 18px;
@@ -17,9 +17,10 @@
       cursor: pointer; text-decoration: none; display: inline-block; color: #fff; background: #0d6efd;
     }
     .btn.secondary { background: #6c757d; }
+    .btn.warning { background: #fd7e14; }
     .btn.danger { background: #dc3545; }
 
-    /* 僅管理員顯示：全校設備統計看板 */
+    /* 管理者全校設備統計看板 */
     #admin-dashboard {
       display: none; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px;
     }
@@ -31,6 +32,29 @@
     .stat-card.active { border-color: #0d6efd; background: #e7f1ff; }
     .stat-label { font-size: 14px; color: #6c757d; margin-bottom: 6px; }
     .stat-num { font-size: 24px; font-weight: bold; color: #212529; }
+
+    /* 管理者查詢指定師生帳密面板 */
+    #lookup-panel {
+      display: none; background: #fff; border: 1px solid #ced4da; border-radius: 10px;
+      padding: 16px; margin-bottom: 18px; box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    }
+    .lookup-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .lookup-row input {
+      padding: 8px 12px; border: 1px solid #ced4da; border-radius: 6px; font-size: 15px; min-width: 180px;
+    }
+    #lookup-msg { margin-top: 8px; font-size: 14px; color: #842029; }
+
+    /* 裝置狀態清單區塊 */
+    #device-list-card {
+      display: none; background: #fff; border-radius: 10px; padding: 16px;
+      margin-bottom: 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .device-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 10px;
+    }
+    .device-item {
+      border: 1px solid #dee2e6; border-radius: 8px; padding: 10px 12px; background: #fdfdfe; font-size: 14px;
+    }
 
     .card { background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
     .filter-info { font-size: 14px; color: #555; margin-bottom: 12px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
@@ -45,29 +69,48 @@
 <div class="container">
   <div class="top-bar">
     <span id="user-info">👤 載入中...</span>
-    <div>
-      <a class="btn secondary" href="scan.html">📷 返回掃描頁</a>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a class="btn secondary" href="scan.html">📷 借還操作頁</a>
+      <button id="btn-toggle-lookup" class="btn warning" style="display:none;" onclick="toggleLookup()">🔑 查詢師生紀錄</button>
       <button class="btn" onclick="loadAll()">🔄 重新整理</button>
       <button class="btn danger" onclick="logout()">登出</button>
     </div>
   </div>
 
-  <h2>📜 借還紀錄查詢</h2>
+  <h2>📜 借還紀錄與裝置狀態</h2>
 
-  <!-- 僅 admin 顯示：全校設備統計看板 -->
+  <!-- 僅管理員顯示：全校設備統計看板 -->
   <div id="admin-dashboard">
-    <div class="stat-card active" id="card-all" onclick="setFilter('all')">
-      <div class="stat-label">所有設備（點此切換）</div>
+    <div class="stat-card active" id="card-all" onclick="setDeviceTab('all')">
+      <div class="stat-label">所有設備（編號＋名稱）</div>
       <div class="stat-num" id="count-all">0</div>
     </div>
-    <div class="stat-card" id="card-borrowed" onclick="setFilter('borrowed')">
-      <div class="stat-label">已借出（點此切換）</div>
+    <div class="stat-card" id="card-borrowed" onclick="setDeviceTab('borrowed')">
+      <div class="stat-label">已借出（編號＋名稱＋借用人）</div>
       <div class="stat-num" id="count-borrowed">0</div>
     </div>
-    <div class="stat-card" id="card-available" onclick="setFilter('available')">
-      <div class="stat-label">剩餘可借（點此切換）</div>
+    <div class="stat-card" id="card-available" onclick="setDeviceTab('available')">
+      <div class="stat-label">剩餘可借（編號＋名稱）</div>
       <div class="stat-num" id="count-available">0</div>
     </div>
+  </div>
+
+  <!-- 僅管理員顯示：輸入師生帳密檢視其所有借還紀錄 -->
+  <div id="lookup-panel">
+    <strong>🔑 輸入學生或老師帳號密碼查詢其所有借還紀錄</strong>
+    <div class="lookup-row" style="margin-top:10px;">
+      <input type="text" id="target-user-id" placeholder="輸入師生帳號">
+      <input type="password" id="target-password" placeholder="輸入師生密碼">
+      <button class="btn" onclick="queryTargetUserLog()">查詢紀錄</button>
+      <button class="btn secondary" onclick="clearTargetUserLog()">顯示全部紀錄</button>
+    </div>
+    <div id="lookup-msg"></div>
+  </div>
+
+  <!-- 僅管理員顯示：依點選統計卡片切換的裝置清單 -->
+  <div id="device-list-card">
+    <strong id="device-list-title">所有設備清單</strong>
+    <div id="device-list-grid" class="device-grid"></div>
   </div>
 
   <div class="card">
@@ -128,47 +171,125 @@
     }, 5000);
 
     let allRecords = [];
-    let equipmentStatusMap = {};
-    let currentFilter = "all";
+    let equipmentItems = [];
+    let activeHolderMap = {}; // 設備編號 -> 目前借用人
+    let currentDeviceTab = "all";
+    let customRecords = null;
+    let customLabel = "";
 
     if (isAdmin) {
       document.getElementById("admin-dashboard").style.display = "grid";
-      document.getElementById("scope-hint").textContent = "目前權限：管理員（可查看全體借還紀錄與全校設備統計）";
+      document.getElementById("device-list-card").style.display = "block";
+      document.getElementById("btn-toggle-lookup").style.display = "inline-block";
+      document.getElementById("scope-hint").textContent = "目前權限：管理員（可查看全體借還紀錄與全校設備狀態）";
     } else {
       document.getElementById("admin-dashboard").style.display = "none";
+      document.getElementById("device-list-card").style.display = "none";
+      document.getElementById("lookup-panel").style.display = "none";
+      document.getElementById("btn-toggle-lookup").style.display = "none";
       document.getElementById("scope-hint").textContent = `目前權限：一般使用者（僅顯示「${operatorStr}」自己的借還紀錄）`;
     }
 
-    window.setFilter = function(mode) {
+    window.toggleLookup = function() {
       if (!isAdmin) return;
-      currentFilter = mode;
-      ["all", "borrowed", "available"].forEach(k => {
-        document.getElementById("card-" + k).classList.toggle("active", k === mode);
-      });
+      const panel = document.getElementById("lookup-panel");
+      panel.style.display = panel.style.display === "block" ? "none" : "block";
+    };
+
+    window.queryTargetUserLog = async function() {
+      if (!isAdmin) return;
+      const targetId = document.getElementById("target-user-id").value.trim();
+      const targetPass = document.getElementById("target-password").value;
+      const msgEl = document.getElementById("lookup-msg");
+      msgEl.textContent = "";
+
+      if (!targetId || !targetPass) {
+        msgEl.textContent = "請輸入帳號與密碼。";
+        return;
+      }
+
+      msgEl.style.color = "#084298";
+      msgEl.textContent = "驗證與查詢中...";
+
+      try {
+        const url = `${API_URL}?action=admin_user_log&admin_role=${encodeURIComponent(role)}&target_user_id=${encodeURIComponent(targetId)}&target_password=${encodeURIComponent(targetPass)}`;
+        const res = await fetch(url, { redirect: "follow" });
+        const data = await res.json();
+        if (!data.success) {
+          msgEl.style.color = "#842029";
+          msgEl.textContent = data.message || "查詢失敗";
+          return;
+        }
+        msgEl.style.color = "#155724";
+        msgEl.textContent = `已驗證「${data.targetUser.name} (${data.targetUser.user_id})」，共 ${data.records.length} 筆紀錄。`;
+        customRecords = data.records || [];
+        customLabel = `指定師生紀錄：${data.targetUser.user_id} ${data.targetUser.name}`;
+        renderTable();
+      } catch (err) {
+        msgEl.style.color = "#842029";
+        msgEl.textContent = "查詢發生錯誤，請稍後再試。";
+      }
+    };
+
+    window.clearTargetUserLog = function() {
+      customRecords = null;
+      customLabel = "";
+      document.getElementById("target-user-id").value = "";
+      document.getElementById("target-password").value = "";
+      document.getElementById("lookup-msg").textContent = "";
       renderTable();
     };
 
-    function renderTable() {
-      const tbody = document.getElementById("log-tbody");
-      let filtered = allRecords;
-      let filterText = "顯示全部紀錄";
+    window.setDeviceTab = function(tab) {
+      if (!isAdmin) return;
+      currentDeviceTab = tab;
+      ["all", "borrowed", "available"].forEach(k => {
+        document.getElementById("card-" + k).classList.toggle("active", k === tab);
+      });
+      renderDeviceGrid();
+    };
 
-      if (isAdmin && currentFilter === "borrowed") {
-        filtered = allRecords.filter(r => equipmentStatusMap[r.id] === "借出中");
-        filterText = "篩選：目前狀態為「已借出」設備的紀錄";
-      } else if (isAdmin && currentFilter === "available") {
-        filtered = allRecords.filter(r => equipmentStatusMap[r.id] === "可借用");
-        filterText = "篩選：目前狀態為「可借用」設備的紀錄";
+    function renderDeviceGrid() {
+      if (!isAdmin) return;
+      const titleEl = document.getElementById("device-list-title");
+      const gridEl = document.getElementById("device-list-grid");
+
+      let list = equipmentItems;
+      if (currentDeviceTab === "all") {
+        titleEl.textContent = "所有設備（僅顯示編號與名稱）";
+      } else if (currentDeviceTab === "borrowed") {
+        titleEl.textContent = "已借出設備（顯示編號、名稱與借用人）";
+        list = equipmentItems.filter(item => item.status === "借出中");
+      } else {
+        titleEl.textContent = "剩餘可借設備（僅顯示編號與名稱）";
+        list = equipmentItems.filter(item => item.status === "可借用");
       }
 
-      document.getElementById("active-filter-hint").textContent = isAdmin ? filterText : "";
+      if (!list.length) {
+        gridEl.innerHTML = `<div class="device-item">目前沒有符合的設備</div>`;
+        return;
+      }
 
-      if (!filtered.length) {
+      gridEl.innerHTML = list.map(item => {
+        if (currentDeviceTab === "borrowed") {
+          const holder = activeHolderMap[item.id] || "未紀錄";
+          return `<div class="device-item"><b>${escapeHtml(item.id)}</b>｜${escapeHtml(item.name)}<br><small>借用人：${escapeHtml(holder)}</small></div>`;
+        }
+        return `<div class="device-item"><b>${escapeHtml(item.id)}</b>｜${escapeHtml(item.name)}</div>`;
+      }).join("");
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById("log-tbody");
+      const rows = (isAdmin && customRecords !== null) ? customRecords : allRecords;
+      document.getElementById("active-filter-hint").textContent = (isAdmin && customRecords !== null) ? customLabel : "顯示全部紀錄";
+
+      if (!rows.length) {
         tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">查無符合的紀錄</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = filtered.map(r => {
+      tbody.innerHTML = rows.map(r => {
         const badgeClass = r.action === "借用" ? "badge-borrow" : "badge-return";
         return `
           <tr>
@@ -197,24 +318,33 @@
         allRecords = logData.records || [];
 
         if (isAdmin) {
+          // 依最新紀錄反推目前借出中設備的借用人
+          activeHolderMap = {};
+          for (let i = 0; i < allRecords.length; i++) {
+            const rec = allRecords[i];
+            if (!activeHolderMap[rec.id]) {
+              if (rec.action === "借用") activeHolderMap[rec.id] = rec.operator;
+              else if (rec.action === "歸還") activeHolderMap[rec.id] = "";
+            }
+          }
+
           const listRes = await fetch(`${API_URL}?action=list&role=${encodeURIComponent(role)}`, { redirect: "follow" });
           if (!listRes.ok) throw new Error("HTTP " + listRes.status);
           const listData = await listRes.json();
-          const items = listData.items || [];
+          equipmentItems = listData.items || [];
 
           let borrowedCount = 0;
           let availableCount = 0;
-          equipmentStatusMap = {};
-
-          items.forEach(item => {
-            equipmentStatusMap[item.id] = item.status;
+          equipmentItems.forEach(item => {
             if (item.status === "借出中") borrowedCount++;
             else if (item.status === "可借用") availableCount++;
           });
 
-          document.getElementById("count-all").textContent = items.length;
+          document.getElementById("count-all").textContent = equipmentItems.length;
           document.getElementById("count-borrowed").textContent = borrowedCount;
           document.getElementById("count-available").textContent = availableCount;
+
+          renderDeviceGrid();
         }
 
         renderTable();
