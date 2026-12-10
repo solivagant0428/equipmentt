@@ -60,24 +60,35 @@
         }
 
         .nav-links { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-        .nav-link {
-            display: inline-block; padding: 8px 16px; font-size: 14px; font-weight: bold;
-            border-radius: 6px; background: #495057; color: #fff; text-decoration: none;
+        .nav-btn {
+            padding: 8px 16px; font-size: 14px; font-weight: bold; border: none;
+            border-radius: 6px; background: #495057; color: #fff; text-decoration: none; cursor: pointer;
         }
+        .nav-btn.proxy-btn { background: #fd7e14; display: none; }
 
-        /* 僅管理員顯示：手動輸入借還 */
-        #manual-box {
-            display: none; max-width: 450px; margin: 16px auto 0 auto;
-            gap: 8px; justify-content: center; align-items: center;
+        /* 代師生手動借還小視窗 */
+        .modal-backdrop {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+            align-items: center; justify-content: center; padding: 16px; z-index: 999;
         }
-        #manual-id {
-            flex: 1; max-width: 220px; padding: 8px 12px; font-size: 16px;
-            border: 1px solid #ced4da; border-radius: 6px;
+        .modal-backdrop.open { display: flex; }
+        .modal-box {
+            background: #fff; border-radius: 12px; width: 100%; max-width: 420px;
+            padding: 20px; box-shadow: 0 8px 28px rgba(0,0,0,0.2); text-align: left;
         }
-        #manual-submit {
-            padding: 8px 16px; font-size: 16px; font-weight: bold;
-            border: none; border-radius: 6px; background: #495057; color: #fff; cursor: pointer;
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+        .modal-field { margin-bottom: 12px; }
+        .modal-field label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 4px; color: #495057; }
+        .modal-field input, .modal-field select {
+            width: 100%; padding: 9px 12px; border: 1px solid #ced4da; border-radius: 6px; font-size: 15px;
         }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+        .m-btn {
+            padding: 8px 14px; border: none; border-radius: 6px; font-size: 14px; font-weight: bold; cursor: pointer; color: #fff;
+        }
+        .m-cancel { background: #6c757d; }
+        .m-submit { background: #0d6efd; }
+        #proxy-msg { margin-top: 10px; font-size: 14px; font-weight: bold; white-space: pre-wrap; }
     </style>
 </head>
 <body>
@@ -100,7 +111,8 @@
     </div>
 
     <div class="nav-links">
-        <a class="nav-link" href="status.html">紀錄與狀態查詢</a>
+        <a class="nav-btn" href="status.html">紀錄與狀態查詢</a>
+        <button id="btn-proxy-modal" class="nav-btn proxy-btn" type="button" onclick="openProxyModal()">代師生手動借還</button>
     </div>
 
     <select id="camera-select" aria-label="選擇相機"></select>
@@ -108,10 +120,37 @@
     <div id="reader"></div>
     <div id="result" class="msg-info">相機啟動中...</div>
 
-    <!-- 僅管理員可手動輸入編號借還 -->
-    <div id="manual-box">
-        <input type="text" id="manual-id" placeholder="管理員手動輸入編號" inputmode="text">
-        <button id="manual-submit" type="button" onclick="submitManualId()">手動送出</button>
+    <!-- 管理者代師生手動借還小視窗 -->
+    <div id="proxy-modal" class="modal-backdrop">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3 style="margin:0;">代師生手動借還</h3>
+            </div>
+            <div class="modal-field">
+                <label for="proxy-user-id">師生帳號</label>
+                <input type="text" id="proxy-user-id" placeholder="輸入學生或老師帳號">
+            </div>
+            <div class="modal-field">
+                <label for="proxy-password">師生密碼</label>
+                <input type="password" id="proxy-password" placeholder="輸入學生或老師密碼">
+            </div>
+            <div class="modal-field">
+                <label for="proxy-sub-action">操作動作</label>
+                <select id="proxy-sub-action">
+                    <option value="borrow">借出</option>
+                    <option value="return">歸還</option>
+                </select>
+            </div>
+            <div class="modal-field">
+                <label for="proxy-eq-id">設備編號</label>
+                <input type="text" id="proxy-eq-id" placeholder="手動輸入設備編號" onkeydown="if(event.key==='Enter')submitProxyAction()">
+            </div>
+            <div class="modal-actions">
+                <button class="m-btn m-cancel" type="button" onclick="closeProxyModal()">取消</button>
+                <button class="m-btn m-submit" type="button" id="proxy-submit-btn" onclick="submitProxyAction()">送出</button>
+            </div>
+            <div id="proxy-msg"></div>
+        </div>
     </div>
 
     <script>
@@ -123,7 +162,8 @@
             window.location.replace("index.html");
         } else {
             const currentUser = JSON.parse(currentUserRaw);
-            const isAdmin = String(currentUser.role || "").toLowerCase().trim() === "admin";
+            const role = String(currentUser.role || "").toLowerCase().trim();
+            const isAdmin = (role === "admin");
             const operatorInfo = `${currentUser.user_id} ${currentUser.name}`;
 
             document.getElementById("user-display").innerHTML =
@@ -134,7 +174,7 @@
                 `歸還人：<b>${escapeHtml(currentUser.name)}</b>`;
 
             if (isAdmin) {
-                document.getElementById("manual-box").style.display = "flex";
+                document.getElementById("btn-proxy-modal").style.display = "inline-block";
             }
 
             function logout() {
@@ -159,6 +199,60 @@
                     }
                 }, 5000);
             }
+
+            window.openProxyModal = function() {
+                if (!isAdmin) return;
+                document.getElementById("proxy-msg").textContent = "";
+                document.getElementById("proxy-modal").classList.add("open");
+                document.getElementById("proxy-user-id").focus();
+            };
+
+            window.closeProxyModal = function() {
+                document.getElementById("proxy-modal").classList.remove("open");
+            };
+
+            window.submitProxyAction = async function() {
+                if (!isAdmin) return;
+                const tid = document.getElementById("proxy-user-id").value.trim();
+                const tpass = document.getElementById("proxy-password").value;
+                const subAct = document.getElementById("proxy-sub-action").value;
+                const eqId = document.getElementById("proxy-eq-id").value.trim();
+                const msgEl = document.getElementById("proxy-msg");
+                const btnEl = document.getElementById("proxy-submit-btn");
+
+                if (!tid || !tpass || !eqId) {
+                    msgEl.style.color = "#842029";
+                    msgEl.textContent = "請填寫師生帳號、密碼與設備編號。";
+                    return;
+                }
+
+                btnEl.disabled = true;
+                msgEl.style.color = "#084298";
+                msgEl.textContent = "驗證與處理中...";
+
+                try {
+                    const url = `${API_URL}?action=proxy_action`
+                        + `&admin_role=${encodeURIComponent(role)}`
+                        + `&target_user_id=${encodeURIComponent(tid)}`
+                        + `&target_password=${encodeURIComponent(tpass)}`
+                        + `&sub_action=${encodeURIComponent(subAct)}`
+                        + `&id=${encodeURIComponent(eqId)}`;
+                    const res = await fetch(url, { redirect: "follow" });
+                    if (!res.ok) throw new Error("HTTP " + res.status);
+                    const data = await res.json();
+
+                    msgEl.style.color = data.success ? "#155724" : "#842029";
+                    msgEl.textContent = data.message || (data.success ? "完成" : "失敗");
+                    if (data.success) {
+                        document.getElementById("proxy-eq-id").value = "";
+                    }
+                } catch (err) {
+                    msgEl.style.color = "#842029";
+                    msgEl.textContent = "連線失敗";
+                } finally {
+                    btnEl.disabled = false;
+                }
+            };
 
             let currentMode = "borrow";
             let isProcessing = false;
@@ -239,25 +333,6 @@
             function onScanSuccess(decodedText) {
                 processEquipmentAction(decodedText);
             }
-
-            window.submitManualId = function() {
-                if (!isAdmin) return;
-                const input = document.getElementById("manual-id");
-                const val = input.value.trim();
-                if (!val) {
-                    setResult("err", "請輸入設備編號");
-                    return;
-                }
-                processEquipmentAction(val);
-                input.value = "";
-            };
-
-            document.getElementById("manual-id").addEventListener("keydown", function(e) {
-                if (e.key === "Enter") {
-                    e.preventDefault();
-                    window.submitManualId();
-                }
-            });
 
             function startCamera(cameraId) {
                 html5QrCode.start(cameraId, config, onScanSuccess)
