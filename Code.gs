@@ -17,7 +17,28 @@ function doGet(e) {
     return jsonOutput(verifyUser(userId, password));
   }
 
-  // 2. 設備清單查詢（僅 admin 可取得全校設備清單）
+  // 2. 管理者驗證指定師生帳密並查詢其所有借還紀錄
+  if (action === "admin_user_log") {
+    var adminRole = String(params.admin_role || "").toLowerCase().trim();
+    if (adminRole !== "admin") {
+      return jsonOutput({ success: false, message: "權限不足，僅管理員可使用此功能。" });
+    }
+    var targetId = String(params.target_user_id || "").trim();
+    var targetPass = String(params.target_password || "");
+    var check = verifyUser(targetId, targetPass);
+    if (!check.success) {
+      return jsonOutput({ success: false, message: "查詢失敗：" + check.message });
+    }
+    var targetOperator = check.user.user_id + " " + check.user.name;
+    var logs = getLog(500, "user", targetOperator);
+    return jsonOutput({
+      success: true,
+      targetUser: check.user,
+      records: logs.records
+    });
+  }
+
+  // 3. 設備清單查詢（僅 admin 可取得全校設備清單）
   if (action === "list") {
     var reqRole = String(params.role || "").toLowerCase().trim();
     if (reqRole !== "admin") {
@@ -30,7 +51,7 @@ function doGet(e) {
     return jsonOutput(getEquipmentList());
   }
 
-  // 3. 借還紀錄查詢（admin 看全部；非 admin 嚴格只看自己）
+  // 4. 借還紀錄查詢（admin 看全部；非 admin 嚴格只看自己）
   if (action === "log") {
     var rawLimit = parseInt(params.limit, 10);
     var limit = isNaN(rawLimit) ? 100 : Math.max(1, Math.min(rawLimit, 500));
@@ -39,7 +60,7 @@ function doGet(e) {
     return jsonOutput(getLog(limit, role, operator));
   }
 
-  // 4. 借用／歸還
+  // 5. 借用／歸還
   var equipmentId = String(params.id || "").trim();
   if (!equipmentId) {
     return jsonOutput({
@@ -90,7 +111,7 @@ function doGet(e) {
               success: true,
               code: "BORROW_SUCCESS",
               status: "借出中",
-              message: "借用成功！\n" + eqBrand + " " + eqName + "\n借用人：" + operatorInfo + "\n狀態已更新為：借出中"
+              message: "借用成功！\n設備：" + equipmentId + " " + eqBrand + " " + eqName + "\n借用人：" + operatorInfo + "\n狀態已更新為：借出中"
             });
           } else {
             return jsonOutput({
@@ -129,7 +150,7 @@ function doGet(e) {
             success: true,
             code: "RETURN_SUCCESS",
             status: "可借用",
-            message: "歸還成功！\n" + eqBrand + " " + eqName + "\n歸還人：" + operatorInfo + "\n狀態已更新為：可借用"
+            message: "歸還成功！\n設備：" + equipmentId + " " + eqBrand + " " + eqName + "\n歸還人：" + operatorInfo + "\n狀態已更新為：可借用"
           });
         }
 
