@@ -82,8 +82,8 @@
     <div id="mode-hint">目前模式：<b>借用</b>（掃描後狀態改為「借出中」）</div>
 
     <div class="nav-links">
-        <a class="nav-link" href="list.html">📜 借還紀錄查詢</a>
-        <a class="nav-link" href="status.html" target="_blank" rel="noopener">📋 設備狀態總覽</a>
+        <a class="nav-link" href="status.html">📜 借還紀錄查詢</a>
+        <a class="nav-link" href="index.html">🔐 返回登入頁</a>
     </div>
 
     <select id="camera-select" aria-label="選擇相機"></select>
@@ -97,13 +97,12 @@
     </div>
 
     <script>
-        // ★★★ 請確認此處為您最新的 GAS 網頁應用程式網址 ★★★
         const API_URL = "https://script.google.com/macros/s/AKfycby6sh54jPfLnC95gxAflIFXDCmIy-ZEOSsQ6DA4Ra28uQcIX1KxS85R073aDrqVFHeH/exec";
-        const IDLE_TIMEOUT_MS = 2 * 60 * 1000; // 關卡二：閒置 2 分鐘自動登出
+        const IDLE_TIMEOUT_MS = 2 * 60 * 1000;
 
         const currentUserRaw = sessionStorage.getItem("eq_user");
         if (!currentUserRaw) {
-            window.location.href = "index.html";
+            window.location.replace("index.html");
         } else {
             const currentUser = JSON.parse(currentUserRaw);
             document.getElementById("user-display").innerHTML =
@@ -112,11 +111,10 @@
             function logout() {
                 sessionStorage.removeItem("eq_user");
                 sessionStorage.removeItem("eq_last_active");
-                window.location.href = "index.html";
+                window.location.replace("index.html");
             }
             window.logout = logout;
 
-            // 閒置 2 分鐘檢查
             function touchActivity() {
                 sessionStorage.setItem("eq_last_active", String(Date.now()));
             }
