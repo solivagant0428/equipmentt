@@ -38,16 +38,16 @@
 
 <div class="login-card">
   <h2>🔐 設備借還管理系統</h2>
-  <p class="subtitle">請輸入教師代號或學號登入</p>
+  <p class="subtitle">請輸入帳號與密碼登入</p>
 
   <form id="loginForm">
     <div class="form-group">
-      <label for="userId">帳號 (教師代號 / 學號)</label>
-      <input type="text" id="userId" placeholder="例如：1001 或 411012001" required autocomplete="username">
+      <label for="userId">帳號</label>
+      <input type="text" id="userId" required autocomplete="username">
     </div>
     <div class="form-group">
       <label for="password">密碼</label>
-      <input type="password" id="password" placeholder="請輸入密碼" required autocomplete="current-password">
+      <input type="password" id="password" required autocomplete="current-password">
     </div>
     <button type="submit" id="submitBtn">登入系統</button>
     <div id="errorMsg" class="error-msg" role="alert" aria-live="polite"></div>
@@ -57,7 +57,6 @@
 <script>
   const API_URL = "https://script.google.com/macros/s/AKfycby6sh54jPfLnC95gxAflIFXDCmIy-ZEOSsQ6DA4Ra28uQcIX1KxS85R073aDrqVFHeH/exec";
 
-  // 每次重新開啟首頁時清除登入狀態
   sessionStorage.removeItem("eq_user");
   sessionStorage.removeItem("eq_last_active");
 
@@ -75,9 +74,7 @@
     try {
       const url = `${API_URL}?action=login&user_id=${encodeURIComponent(userId)}&password=${encodeURIComponent(password)}`;
       const response = await fetch(url, { redirect: "follow" });
-      if (!response.ok) {
-        throw new Error("HTTP " + response.status);
-      }
+      if (!response.ok) throw new Error("HTTP " + response.status);
       const result = await response.json();
 
       if (result.success) {
@@ -89,7 +86,7 @@
         errorMsg.style.display = "block";
       }
     } catch (err) {
-      errorMsg.textContent = "連線失敗，請檢查網路、GAS 部署權限（需設為所有人）或 API_URL 設定。";
+      errorMsg.textContent = "連線失敗，請檢查網路或 GAS 部署權限。";
       errorMsg.style.display = "block";
     } finally {
       submitBtn.disabled = false;
