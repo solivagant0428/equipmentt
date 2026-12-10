@@ -32,7 +32,7 @@
       margin-top: 14px; padding: 10px; border-radius: 6px;
       background-color: #f8d7da; color: #842029; font-size: 14px; text-align: center; display: none;
     }
-    .links { margin-top: 20px; text-align: center; font-size: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .links { margin-top: 20px; text-align: center; font-size: 14px; display: flex; flex-direction: column; gap: 10px; }
     .links a { color: #6c757d; text-decoration: none; }
     .links a:hover { text-decoration: underline; }
   </style>
@@ -57,16 +57,15 @@
   </form>
 
   <div class="links">
-    <a href="list.html">📜 借還紀錄查詢（list.html）→</a>
-    <a href="status.html">📋 設備狀態總覽（status.html）→</a>
+    <a href="status.html">📜 借還紀錄查詢 →</a>
+    <a href="scan.html">📷 設備掃描借還 →</a>
   </div>
 </div>
 
 <script>
-  // ★★★ 請確認此處為您最新的 GAS 網頁應用程式網址（存取權限需為「所有人」） ★★★
   const API_URL = "https://script.google.com/macros/s/AKfycby6sh54jPfLnC95gxAflIFXDCmIy-ZEOSsQ6DA4Ra28uQcIX1KxS85R073aDrqVFHeH/exec";
 
-  // 關卡二：重新開啟首頁網址時，自動清除登入狀態並留在首頁
+  // 每次重新開啟首頁時清除登入狀態
   sessionStorage.removeItem("eq_user");
   sessionStorage.removeItem("eq_last_active");
 
