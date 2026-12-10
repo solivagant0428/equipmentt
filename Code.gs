@@ -1,1 +1,291 @@
+/**
+ * 設備借用／歸還後台（Google Apps Script API 版）
+ */
 
+var LIST_SHEET_NAME = "Equipment_List";
+var LOG_SHEET_NAME  = "借還紀錄";
+var USER_SHEET_NAME = "Users";
+
+function doGet(e) {
+  var params = (e && e.parameter) || {};
+  var action = String(params.action || "borrow").toLowerCase().trim();
+
+  // 1. 登入驗證
+  if (action === "login") {
+    var userId = String(params.user_id || "").trim();
+    var password = String(params.password || "");
+    return jsonOutput(verifyUser(userId, password));
+  }
+
+  // 2. 設備清單查詢（僅 admin 可取得全校設備清單）
+  if (action === "list") {
+    var reqRole = String(params.role || "").toLowerCase().trim();
+    if (reqRole !== "admin") {
+      return jsonOutput({
+        success: false,
+        code: "FORBIDDEN",
+        message: "權限不足，僅管理員可查看全校設備總覽。"
+      });
+    }
+    return jsonOutput(getEquipmentList());
+  }
+
+  // 3. 借還紀錄查詢（admin 看全部；非 admin 嚴格只看自己）
+  if (action === "log") {
+    var rawLimit = parseInt(params.limit, 10);
+    var limit = isNaN(rawLimit) ? 100 : Math.max(1, Math.min(rawLimit, 500));
+    var role = String(params.role || "").toLowerCase().trim();
+    var operator = String(params.operator || "").trim();
+    return jsonOutput(getLog(limit, role, operator));
+  }
+
+  // 4. 借用／歸還
+  var equipmentId = String(params.id || "").trim();
+  if (!equipmentId) {
+    return jsonOutput({
+      success: false,
+      code: "MISSING_ID",
+      message: "請提供設備 ID，例如：?id=1001&action=borrow"
+    });
+  }
+
+  var operatorInfo = String(params.operator || "").trim();
+  if (!operatorInfo) {
+    return jsonOutput({
+      success: false,
+      code: "MISSING_OPERATOR",
+      message: "缺少操作人員資訊，請先登入。"
+    });
+  }
+
+  var lock = LockService.getScriptLock();
+
+  try {
+    lock.waitLock(10000);
+
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName(LIST_SHEET_NAME);
+    if (!sheet) {
+      return jsonOutput({
+        success: false,
+        code: "SHEET_NOT_FOUND",
+        message: "找不到工作表：" + LIST_SHEET_NAME
+      });
+    }
+
+    var data = sheet.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][0] || "").trim() === equipmentId) {
+        var currentStatus = String(data[i][2] || "").trim();
+        var eqName = String(data[i][1] || "");
+        var eqBrand = String(data[i][4] || "");
+        var statusCell = sheet.getRange(i + 1, 3); // C 欄：狀態
+
+        // 借用：可借用 → 借出中
+        if (action === "borrow") {
+          if (currentStatus === "可借用") {
+            statusCell.setValue("借出中");
+            appendLog(ss, equipmentId, eqName, eqBrand, "借用", "借出中", operatorInfo);
+            return jsonOutput({
+              success: true,
+              code: "BORROW_SUCCESS",
+              status: "借出中",
+              message: "借用成功！\n" + eqBrand + " " + eqName + "\n借用人：" + operatorInfo + "\n狀態已更新為：借出中"
+            });
+          } else {
+            return jsonOutput({
+              success: false,
+              code: "INVALID_STATUS_BORROW",
+              status: currentStatus,
+              message: "借用失敗！該設備目前狀態為：" + currentStatus
+            });
+          }
+        }
+
+        // 歸還：借出中 → 可借用（檢查是否為原借用人，防冒名代還）
+        if (action === "return") {
+          if (currentStatus !== "借出中") {
+            return jsonOutput({
+              success: false,
+              code: "INVALID_STATUS_RETURN",
+              status: currentStatus,
+              message: "歸還失敗！該設備目前狀態為：" + currentStatus + "（未在借出狀態）"
+            });
+          }
+
+          var lastBorrower = getLastBorrower(ss, equipmentId);
+          if (lastBorrower && lastBorrower !== operatorInfo) {
+            return jsonOutput({
+              success: false,
+              code: "PROXY_RETURN_DENIED",
+              holder: lastBorrower,
+              message: "歸還失敗！此設備目前由「" + lastBorrower + "」借出，不可由他人代還。"
+            });
+          }
+
+          statusCell.setValue("可借用");
+          appendLog(ss, equipmentId, eqName, eqBrand, "歸還", "可借用", operatorInfo);
+          return jsonOutput({
+            success: true,
+            code: "RETURN_SUCCESS",
+            status: "可借用",
+            message: "歸還成功！\n" + eqBrand + " " + eqName + "\n歸還人：" + operatorInfo + "\n狀態已更新為：可借用"
+          });
+        }
+
+        return jsonOutput({
+          success: false,
+          code: "UNKNOWN_ACTION",
+          message: "未知的動作：" + action
+        });
+      }
+    }
+
+    return jsonOutput({
+      success: false,
+      code: "NOT_FOUND",
+      message: "找不到編號：" + equipmentId
+    });
+  } catch (err) {
+    return jsonOutput({
+      success: false,
+      code: "SERVER_ERROR",
+      message: "系統忙碌或發生錯誤，請稍後再試：" + err.message
+    });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** 查詢某設備最近一次「借用」的操作人員 */
+function getLastBorrower(ss, equipmentId) {
+  var logSheet = ss.getSheetByName(LOG_SHEET_NAME);
+  if (!logSheet || logSheet.getLastRow() < 2) return "";
+
+  var data = logSheet.getDataRange().getValues();
+  for (var i = data.length - 1; i >= 1; i--) {
+    var rowId = String(data[i][1] || "").trim();
+    var rowAction = String(data[i][4] || "").trim();
+    if (rowId === String(equipmentId).trim() && rowAction === "借用") {
+      return String(data[i][6] || "").trim();
+    }
+  }
+  return "";
+}
+
+/** 驗證使用者帳號密碼與狀態 */
+function verifyUser(userId, password) {
+  if (!userId || !password) {
+    return { success: false, message: "請輸入帳號與密碼" };
+  }
+
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(USER_SHEET_NAME);
+  if (!sheet) {
+    return { success: false, message: "系統錯誤：找不到工作表「" + USER_SHEET_NAME + "」" };
+  }
+
+  var data = sheet.getDataRange().getValues();
+  for (var i = 1; i < data.length; i++) {
+    var rowId = String(data[i][0] || "").trim();
+    if (rowId === userId) {
+      var rowName = String(data[i][1] || "").trim();
+      var rowRole = String(data[i][2] || "").trim();
+      var rowStatus = String(data[i][3] || "").trim();
+      var rowPass = String(data[i][4] || "");
+
+      if (rowStatus === "不啟用") {
+        return { success: false, message: "此帳號目前為「不啟用」狀態，無法登入。" };
+      }
+      if (rowPass === password) {
+        return {
+          success: true,
+          user: {
+            user_id: rowId,
+            name: rowName,
+            role: rowRole
+          }
+        };
+      } else {
+        return { success: false, message: "密碼錯誤，請重新輸入。" };
+      }
+    }
+  }
+  return { success: false, message: "找不到此帳號：" + userId };
+}
+
+function jsonOutput(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function getEquipmentList() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(LIST_SHEET_NAME);
+  if (!sheet) return { success: true, updatedAt: formatTime(new Date()), items: [] };
+
+  var data = sheet.getDataRange().getValues();
+  var items = [];
+  for (var i = 1; i < data.length; i++) {
+    if (String(data[i][0] || "").trim() === "") continue;
+    items.push({
+      id: String(data[i][0]).trim(),
+      name: String(data[i][1] || ""),
+      status: String(data[i][2] || "").trim(),
+      brand: String(data[i][4] || "")
+    });
+  }
+  return { success: true, updatedAt: formatTime(new Date()), items: items };
+}
+
+/** 取得借還紀錄：非 admin 一律僅回傳 operator 自己的紀錄 */
+function getLog(limit, role, operator) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var logSheet = ss.getSheetByName(LOG_SHEET_NAME);
+  if (!logSheet || logSheet.getLastRow() < 2) return { success: true, records: [] };
+
+  var isAdmin = (role === "admin");
+  if (!isAdmin && !operator) {
+    return { success: true, records: [] };
+  }
+
+  var data = logSheet.getDataRange().getValues();
+  var records = [];
+
+  for (var i = data.length - 1; i >= 1; i--) {
+    var op = String(data[i][6] || "").trim();
+    if (!isAdmin && op !== operator) {
+      continue;
+    }
+    records.push({
+      time: data[i][0] instanceof Date ? formatTime(data[i][0]) : String(data[i][0] || ""),
+      id: String(data[i][1] || ""),
+      name: String(data[i][2] || ""),
+      brand: String(data[i][3] || ""),
+      action: String(data[i][4] || ""),
+      status: String(data[i][5] || ""),
+      operator: op
+    });
+    if (records.length >= limit) break;
+  }
+  return { success: true, records: records };
+}
+
+function appendLog(ss, equipmentId, eqName, eqBrand, actionText, newStatus, operatorInfo) {
+  var logSheet = ss.getSheetByName(LOG_SHEET_NAME);
+
+  if (!logSheet) {
+    logSheet = ss.insertSheet(LOG_SHEET_NAME);
+    logSheet.appendRow(["時間", "設備編號", "名稱", "廠牌", "動作", "更新後狀態", "操作人員"]);
+    logSheet.getRange(1, 1, 1, 7).setFontWeight("bold");
+    logSheet.setFrozenRows(1);
+    logSheet.setColumnWidth(1, 160);
+  }
+
+  logSheet.appendRow([new Date(), String(equipmentId), eqName, eqBrand, actionText, newStatus, operatorInfo]);
+  logSheet.getRange(logSheet.getLastRow(), 1).setNumberFormat("yyyy/MM/dd HH:mm:ss");
+}
+
+function formatTime(d) {
+  return Utilities.formatDate(d, Session.getScriptTimeZone(), "yyyy/MM/dd HH:mm:ss");
+}
