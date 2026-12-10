@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>設備掃描借用／歸還系統</title>
+    <title>設備借用／歸還系統</title>
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <style>
         * { box-sizing: border-box; font-family: sans-serif; }
@@ -14,7 +14,7 @@
             box-shadow: 0 2px 10px rgba(0,0,0,0.1); overflow: hidden;
         }
         #result {
-            margin: 20px auto 0 auto; font-size: 17px; font-weight: bold; color: #333;
+            margin: 18px auto 0 auto; font-size: 16px; font-weight: bold; color: #333;
             white-space: pre-wrap; line-height: 1.5; min-height: 60px;
             max-width: 450px; padding: 12px; border-radius: 8px; border: 2px solid transparent;
         }
@@ -41,19 +41,39 @@
             background: #dc3545; border: none; border-radius: 5px; cursor: pointer;
         }
         #logout-btn:hover { background: #bb2d3b; }
-        #mode-bar { display: flex; justify-content: center; gap: 12px; margin-bottom: 15px; }
-        .mode-btn {
-            flex: 1; max-width: 160px; padding: 12px 0; font-size: 18px; font-weight: bold;
-            border: 2px solid #ccc; border-radius: 8px; background: #fff; color: #666; cursor: pointer;
+
+        /* 借出與歸還獨立分開的區塊 */
+        .action-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+            max-width: 450px; margin: 0 auto 14px auto;
         }
-        .mode-btn.active-borrow { background: #0d6efd; border-color: #0d6efd; color: #fff; }
-        .mode-btn.active-return { background: #198754; border-color: #198754; color: #fff; }
-        #mode-hint { font-size: 15px; margin-bottom: 10px; color: #555; }
-        .nav-links { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; }
+        .action-card {
+            background: #fff; border: 2px solid #dee2e6; border-radius: 10px;
+            padding: 12px; display: flex; flex-direction: column; gap: 8px;
+        }
+        .action-card.active-borrow { border-color: #0d6efd; background: #f0f6ff; }
+        .action-card.active-return { border-color: #198754; background: #f1fbf5; }
+        .action-btn {
+            width: 100%; padding: 12px 8px; font-size: 17px; font-weight: bold;
+            border: none; border-radius: 8px; color: #fff; cursor: pointer;
+        }
+        .btn-borrow { background: #0d6efd; }
+        .btn-borrow:hover { background: #0b5ed7; }
+        .btn-return { background: #198754; }
+        .btn-return:hover { background: #157347; }
+        .person-tag {
+            font-size: 13px; color: #495057; background: rgba(255,255,255,0.85);
+            padding: 6px 8px; border-radius: 6px; border: 1px solid #e9ecef; word-break: break-all;
+        }
+
+        #mode-hint { font-size: 15px; margin-bottom: 12px; color: #495057; }
+        .nav-links { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
         .nav-link {
-            display: inline-block; padding: 8px 14px; font-size: 14px;
-            border-radius: 6px; background: #6c757d; color: #fff; text-decoration: none;
+            display: inline-block; padding: 8px 16px; font-size: 14px; font-weight: bold;
+            border-radius: 6px; background: #495057; color: #fff; text-decoration: none;
         }
+        .nav-link:hover { background: #343a40; }
+
         #manual-box {
             max-width: 450px; margin: 16px auto 0 auto; display: flex; gap: 8px; justify-content: center;
         }
@@ -73,17 +93,24 @@
         <button id="logout-btn" onclick="logout()">登出</button>
     </div>
 
-    <h2>📷 設備掃描借用／歸還系統</h2>
+    <h2>📷 設備借用／歸還系統</h2>
 
-    <div id="mode-bar">
-        <button id="btn-borrow" class="mode-btn active-borrow" onclick="setMode('borrow')">📤 借用</button>
-        <button id="btn-return" class="mode-btn" onclick="setMode('return')">📥 歸還</button>
+    <!-- 借用與歸還按鈕分開，各自顯示對應人員資訊 -->
+    <div class="action-grid">
+        <div id="card-borrow" class="action-card active-borrow">
+            <button id="btn-borrow" class="action-btn btn-borrow" onclick="setMode('borrow')">📤 借出</button>
+            <div id="borrower-info" class="person-tag">借用人：載入中...</div>
+        </div>
+        <div id="card-return" class="action-card">
+            <button id="btn-return" class="action-btn btn-return" onclick="setMode('return')">📥 歸還</button>
+            <div id="returner-info" class="person-tag">歸還人：載入中...</div>
+        </div>
     </div>
-    <div id="mode-hint">目前模式：<b>借用</b>（掃描後狀態改為「借出中」）</div>
+
+    <div id="mode-hint">目前選擇：<b>📤 借出模式</b>（掃描後將設備改為「借出中」）</div>
 
     <div class="nav-links">
-        <a class="nav-link" href="status.html">📜 借還紀錄查詢</a>
-        <a class="nav-link" href="index.html">🔐 返回登入頁</a>
+        <a class="nav-link" href="status.html">📜 借還紀錄與狀態查詢</a>
     </div>
 
     <select id="camera-select" aria-label="選擇相機"></select>
@@ -105,8 +132,14 @@
             window.location.replace("index.html");
         } else {
             const currentUser = JSON.parse(currentUserRaw);
+            const operatorInfo = `${currentUser.user_id} ${currentUser.name}`;
+
             document.getElementById("user-display").innerHTML =
-                `👤 <b>${escapeHtml(currentUser.name)}</b> (${escapeHtml(currentUser.user_id)}) [${escapeHtml(currentUser.role || "user")}]`;
+                `👤 <b>${escapeHtml(currentUser.name)}</b> (${escapeHtml(currentUser.user_id)})`;
+            document.getElementById("borrower-info").innerHTML =
+                `借用人：<b>${escapeHtml(currentUser.name)}</b>`;
+            document.getElementById("returner-info").innerHTML =
+                `歸還人：<b>${escapeHtml(currentUser.name)}</b>`;
 
             function logout() {
                 sessionStorage.removeItem("eq_user");
@@ -147,13 +180,11 @@
             window.setMode = function(mode) {
                 touchActivity();
                 currentMode = mode;
-                const btnBorrow = document.getElementById("btn-borrow");
-                const btnReturn = document.getElementById("btn-return");
-                btnBorrow.className = "mode-btn" + (mode === "borrow" ? " active-borrow" : "");
-                btnReturn.className = "mode-btn" + (mode === "return" ? " active-return" : "");
+                document.getElementById("card-borrow").className = "action-card" + (mode === "borrow" ? " active-borrow" : "");
+                document.getElementById("card-return").className = "action-card" + (mode === "return" ? " active-return" : "");
                 document.getElementById("mode-hint").innerHTML = mode === "borrow"
-                    ? "目前模式：<b>借用</b>（掃描後狀態改為「借出中」）"
-                    : "目前模式：<b>歸還</b>（掃描後狀態改為「可借用」）";
+                    ? `目前選擇：<b>📤 借出模式</b>（借用人：<b>${escapeHtml(currentUser.name)}</b>）`
+                    : `目前選擇：<b>📥 歸還模式</b>（歸還人：<b>${escapeHtml(currentUser.name)}</b>）`;
                 if (!isProcessing) {
                     setResult("info", "請對準 QR Code 進行掃描...");
                 }
@@ -188,10 +219,9 @@
                 }
 
                 isProcessing = true;
-                const actionText = currentMode === "borrow" ? "借用" : "歸還";
-                setResult("info", `讀取到編號：${equipmentId}\n${actionText}處理中...`);
+                const actionText = currentMode === "borrow" ? "借出" : "歸還";
+                setResult("info", `讀取到編號：${equipmentId}\n操作人：${currentUser.name}\n${actionText}處理中...`);
 
-                const operatorInfo = `${currentUser.user_id} ${currentUser.name}`;
                 const url = API_URL
                     + "?id=" + encodeURIComponent(equipmentId)
                     + "&action=" + encodeURIComponent(currentMode)
