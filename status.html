@@ -19,7 +19,7 @@
     .btn.secondary { background: #6c757d; }
     .btn.danger { background: #dc3545; }
 
-    /* 管理者全校設備統計看板 */
+    /* 僅管理員顯示：全校設備統計看板 */
     #admin-dashboard {
       display: none; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px;
     }
@@ -102,7 +102,7 @@
 
   const rawUser = sessionStorage.getItem("eq_user");
   if (!rawUser) {
-    window.location.href = "index.html";
+    window.location.replace("index.html");
   } else {
     const user = JSON.parse(rawUser);
     const role = String(user.role || "").toLowerCase().trim();
@@ -115,7 +115,7 @@
     function logout() {
       sessionStorage.removeItem("eq_user");
       sessionStorage.removeItem("eq_last_active");
-      window.location.href = "index.html";
+      window.location.replace("index.html");
     }
     window.logout = logout;
 
@@ -133,10 +133,10 @@
 
     if (isAdmin) {
       document.getElementById("admin-dashboard").style.display = "grid";
-      document.getElementById("scope-hint").textContent = "目前權限：管理者（可查看全體借還紀錄與全校設備統計）";
+      document.getElementById("scope-hint").textContent = "目前權限：管理員（可查看全體借還紀錄與全校設備統計）";
     } else {
       document.getElementById("admin-dashboard").style.display = "none";
-      document.getElementById("scope-hint").textContent = `目前權限：一般使用者（僅顯示「${operatorStr}」自己的借還紀錄，無全校總數看板）`;
+      document.getElementById("scope-hint").textContent = `目前權限：一般使用者（僅顯示「${operatorStr}」自己的借還紀錄）`;
     }
 
     window.setFilter = function(mode) {
@@ -197,7 +197,7 @@
         allRecords = logData.records || [];
 
         if (isAdmin) {
-          const listRes = await fetch(`${API_URL}?action=list`, { redirect: "follow" });
+          const listRes = await fetch(`${API_URL}?action=list&role=${encodeURIComponent(role)}`, { redirect: "follow" });
           if (!listRes.ok) throw new Error("HTTP " + listRes.status);
           const listData = await listRes.json();
           const items = listData.items || [];
@@ -219,7 +219,7 @@
 
         renderTable();
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#dc3545;">讀取後台資料失敗，請檢查 GAS 網址與部署權限。</td></tr>`;
+        window.location.replace("index.html");
       }
     }
 
